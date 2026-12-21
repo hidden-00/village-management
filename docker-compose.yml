@@ -1,0 +1,25 @@
+
+services:
+  postgres:
+    image: postgres:17
+    container_name: village-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: village_management
+      POSTGRES_USER: village_admin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      TZ: Asia/Ho_Chi_Minh
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - village_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U village_admin -d village_management
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  village_postgres_data:
