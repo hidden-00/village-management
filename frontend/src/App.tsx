@@ -1,93 +1,36 @@
 
 import { useEffect, useState } from "react";
-import api from "./services/api";
+import LoginPage from "./pages/LoginPage";
+import AppLayout from "./components/layout/AppLayout";
+import {
+  refreshSession,
+  logout
+} from "./services/auth.service";
+import type { AuthUser } from "./types/auth";
 
-interface HealthResponse {
-  success: boolean;
-  message: string;
-  data: {
-    api: string;
-    database: string;
-    timestamp: string;
-  };
-}
-
-function App() {
-  const [health, setHealth] = useState<HealthResponse | null>(null);
-  const [error, setError] = useState("");
+export default function App() {
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    api.get<HealthResponse>("/health")
-      .then((response) => {
-        setHealth(response.data);
-      })
-      .catch(() => {
-        setError("Không thể kết nối đến Backend hoặc Database.");
-      });
+    refreshSession()
+      .then(setUser)
+      .catch(() => setUser(null))
+      .finally(() => setLoading(false));
   }, []);
 
-  return (
-    <main className="min-h-screen flex items-center justify-center p-6">
-      <section className="w-full max-w-xl rounded-2xl bg-white p-8 shadow-sm border border-slate-200">
-        <div className="mb-6">
-          <p className="text-sm font-semibold text-blue-600">
-            VILLAGE MANAGEMENT SYSTEM
-          </p>
+  async function handleLogout() {
+    await logout();
+    setUser(null);
+  }
 
-          <h1 className="mt-2 text-3xl font-bold">
-            Quản lý dân cư
-          </h1>
+  if (loading) {
+    return <div className="loading-screen">Đang tải hệ thống...</div>;
+  }
 
-          <p className="mt-2 text-slate-500">
-            Hệ thống quản lý thông tin nhân khẩu và hộ gia đình.
-          </p>
-        </div>
+  if (!user) {
+    return <LoginPage onLogin={setUser} />;
+  }
 
-        <div className="rounded-xl bg-slate-50 p-5">
-          <h2 className="font-semibold mb-4">
-            Trạng thái hệ thống
-          </h2>
-
-          {health && (
-            <div className="space-y-3">
-              <p>
-                API:{" "}
-                <span className="font-semibold text-green-600">
-                  {health.data.api}
-                </span>
-              </p>
-
-              <p>
-                PostgreSQL:{" "}
-                <span className="font-semibold text-green-600">
-                  {health.data.database}
-                </span>
-              </p>
-
-              <p className="text-sm text-slate-500">
-                Kiểm tra lúc:{" "}
-                {new Date(health.data.timestamp).toLocaleString("vi-VN")}
-              </p>
-            </div>
-          )}
-
-          {error && (
-            <p className="text-red-600">{error}</p>
-          )}
-
-          {!health && !error && (
-            <p className="text-slate-500">
-              Đang kiểm tra kết nối...
-            </p>
-          )}
-        </div>
-
-        <p className="mt-6 text-xs text-slate-400">
-          Version 1.0.0 — Development Environment
-        </p>
-      </section>
-    </main>
-  );
+  return <AppLayout user={user} onLogout={handleLogout} />;
 }
-
-export default App;

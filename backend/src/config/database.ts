@@ -1,6 +1,7 @@
 
 import "reflect-metadata";
 import dotenv from "dotenv";
+import path from "path";
 import { DataSource } from "typeorm";
 
 dotenv.config();
@@ -8,7 +9,7 @@ dotenv.config();
 export const AppDataSource = new DataSource({
   type: "postgres",
 
-  host: process.env.DB_HOST,
+  host: process.env.DB_HOST || "127.0.0.1",
   port: Number(process.env.DB_PORT || 5432),
 
   username: process.env.DB_USERNAME,
@@ -19,11 +20,11 @@ export const AppDataSource = new DataSource({
   logging: process.env.NODE_ENV === "development",
 
   entities: [
-    // Sẽ đăng ký các Entity tại đây
+    path.join(__dirname, "../modules/**/*.entity{.ts,.js}")
   ],
 
   migrations: [
-    // Sẽ đăng ký các Migration tại đây
+    path.join(__dirname, "../database/migrations/*{.ts,.js}")
   ],
 
   migrationsTableName: "typeorm_migrations",
