@@ -1,24 +1,65 @@
-
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Sidebar from "./Sidebar";
 import Header from "./Header";
 import DashboardPage from "../../pages/DashboardPage";
 import type { AuthUser } from "../../types/auth";
+import ResidentsPage from "../../pages/ResidentsPage";
+import HouseholdsPage from "../../pages/HouseholdsPage";
 
 interface Props {
   user: AuthUser;
   onLogout: () => void;
 }
 
+const routeByPath: Record<string, string> = {
+  "/": "dashboard",
+  "/dashboard": "dashboard",
+  "/residents": "residents",
+  "/households": "households",
+  "/changes": "changes",
+  "/reports": "reports",
+  "/settings": "settings",
+};
+
+const pathByRoute: Record<string, string> = {
+  dashboard: "/dashboard",
+  residents: "/residents",
+  households: "/households",
+  changes: "/changes",
+  reports: "/reports",
+  settings: "/settings",
+};
+
+function getRouteFromLocation() {
+  return routeByPath[window.location.pathname.replace(/\/$/, "") || "/"] ?? "dashboard";
+}
+
 export default function AppLayout({ user, onLogout }: Props) {
-  const [active, setActive] = useState("dashboard");
+  const [active, setActive] = useState(getRouteFromLocation);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  useEffect(() => {
+    function handlePopState() {
+      setActive(getRouteFromLocation());
+    }
+
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
+  function navigate(route: string) {
+    const nextPath = pathByRoute[route] ?? "/dashboard";
+    if (window.location.pathname !== nextPath) {
+      window.history.pushState({ route }, "", nextPath);
+    }
+    setActive(route);
+  }
 
   return (
     <div className="app-layout">
       <Sidebar
         active={active}
-        onChange={setActive}
+        onChange={navigate}
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
       />
@@ -33,11 +74,13 @@ export default function AppLayout({ user, onLogout }: Props) {
         <div className="main-content">
           {active === "dashboard" ? (
             <DashboardPage user={user} />
+          ) : active === "residents" ? (
+            <ResidentsPage />
+          ) : active === "households" ? (
+            <HouseholdsPage />
           ) : (
             <div className="content-card placeholder-page">
               <h2>
-                {active === "residents" && "Quản lý nhân khẩu"}
-                {active === "households" && "Quản lý hộ gia đình"}
                 {active === "changes" && "Biến động dân cư"}
                 {active === "reports" && "Báo cáo thống kê"}
                 {active === "settings" && "Cài đặt hệ thống"}

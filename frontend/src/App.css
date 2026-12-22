@@ -468,6 +468,79 @@
   font-size: 11px;
 }
 
+.dashboard-demographics {
+  min-height: 230px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 22px;
+  padding: 20px 4px 8px;
+}
+
+.dashboard-demographic-row {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.dashboard-demographic-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.dashboard-demographic-label strong {
+  color: #172033;
+  font-size: 13px;
+}
+
+.dashboard-progress-track {
+  height: 9px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #eef2f7;
+}
+
+.dashboard-progress-value {
+  height: 100%;
+  border-radius: inherit;
+  background: #3b82f6;
+  transition: width .25s ease;
+}
+
+.dashboard-muted {
+  margin: 0;
+  color: #94a3b8;
+  font-size: 12px;
+  text-align: center;
+}
+
+.dashboard-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 12px;
+}
+
+.dashboard-error button {
+  flex: 0 0 auto;
+  padding: 6px 10px;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+  background: white;
+  color: #b91c1c;
+  cursor: pointer;
+}
+
 .profile-info {
   display: flex;
   align-items: center;

@@ -5,6 +5,9 @@ import helmet from "helmet";
 import compression from "compression";
 import cookieParser from "cookie-parser";
 import authRoutes from "./modules/auth/auth.routes";
+import residentRoutes from "./modules/residents/resident.routes";
+import dashboardRoutes from "./modules/dashboard/dashboard.routes";
+import householdRoutes from "./modules/households/household.routes";
 
 import healthRoute from "./modules/health/health.route";
 
@@ -47,5 +50,8 @@ app.get("/api/v1", (_req, res) => {
 });
 
 app.use("/api/v1/health", healthRoute);
+app.use("/api/v1/dashboard", dashboardRoutes);
+app.use("/api/v1/residents", residentRoutes);
+app.use("/api/v1/households", householdRoutes);
 
 export default app;
