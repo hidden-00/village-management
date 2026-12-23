@@ -171,3 +171,44 @@ export async function changeHouseholdHead(
 
   return response.data.data;
 }
+
+export interface ResidentLookupItem {
+  id: string;
+  residentCode: string;
+  fullName: string;
+  nationalId?: string;
+  birthDate?: string;
+  gender?: string;
+  phone?: string;
+  permanentAddress?: string;
+  status: string;
+}
+
+export async function searchResidents(
+  keyword: string
+): Promise<ResidentLookupItem[]> {
+  const response = await api.get("/residents", {
+    params: {
+      search: keyword,
+      page: 1,
+      limit: 10,
+      status: "active"
+    }
+  });
+
+  return response.data.data.items || [];
+}
+
+export async function updateHouseholdMemberRelationship(
+  householdId: string,
+  memberId: string,
+  relationship: string
+) {
+  const response = await api.patch(
+    `/households/${householdId}/members/${memberId}/relationship`,
+    { relationship },
+    authConfig()
+  );
+
+  return response.data.data;
+}

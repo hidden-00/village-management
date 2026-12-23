@@ -28,4 +28,9 @@ router.patch("/:id/archive", (req, res) =>
   controller.archive(req, res)
 );
 
+router.patch(
+  "/:householdId/members/:memberId/relationship",
+  controller.updateMemberRelationship.bind(controller)
+);
+
 export default router;

@@ -56,6 +56,22 @@ export class HouseholdService {
             );
         }
 
+        // Lọc theo trạng thái hộ
+        if (query.status) {
+            queryBuilder.andWhere(
+                "household.status = :status",
+                { status: query.status }
+            );
+        }
+
+        // Lọc theo loại hộ
+        if (query.householdType) {
+            queryBuilder.andWhere(
+                "household.householdType = :householdType",
+                { householdType: query.householdType }
+            );
+        }
+
         const countQuery = this.householdRepo
             .createQueryBuilder("household")
             .where("household.archivedAt IS NULL");
@@ -454,5 +470,68 @@ export class HouseholdService {
         household.archivedAt = new Date();
 
         return this.householdRepo.save(household);
+    }
+
+    // Cập nhật quan hệ của thành viên với chủ hộ
+    async updateMemberRelationship(
+        householdId: string,
+        memberId: string,
+        relationship: string
+    ) {
+        if (!relationship?.trim()) {
+            throw new Error("Quan hệ không được để trống");
+        }
+
+        const runner = AppDataSource.createQueryRunner();
+
+        await runner.connect();
+        await runner.startTransaction();
+
+        try {
+            const household = await runner.manager.findOne(Household, {
+                where: { id: householdId },
+                lock: { mode: "pessimistic_write" }
+            });
+
+            if (!household || household.archivedAt) {
+                throw Object.assign(
+                    new Error("Không tìm thấy hộ gia đình"),
+                    { statusCode: 404 }
+                );
+            }
+
+            const member = await runner.manager.findOne(HouseholdMember, {
+                where: {
+                    id: memberId,
+                    householdId,
+                    endDate: IsNull()
+                },
+                lock: { mode: "pessimistic_write" }
+            });
+
+            if (!member) {
+                throw Object.assign(
+                    new Error("Không tìm thấy thành viên đang thuộc hộ"),
+                    { statusCode: 404 }
+                );
+            }
+
+            // Chỉ cập nhật quan hệ, không thay đổi quyền chủ hộ.
+            member.relationship = relationship.trim();
+
+            const saved = await runner.manager.save(
+                HouseholdMember,
+                member
+            );
+
+            await runner.commitTransaction();
+
+            return saved;
+        } catch (error) {
+            await runner.rollbackTransaction();
+            throw error;
+        } finally {
+            await runner.release();
+        }
     }
 }

@@ -9,8 +9,11 @@ import {
   createHousehold,
   updateHousehold,
   addHouseholdMember,
+  updateHouseholdMemberRelationship,
   removeHouseholdMember,
-  changeHouseholdHead
+  changeHouseholdHead,
+  searchResidents,
+  type ResidentLookupItem
 } from "../services/household.service";
 
 import "./HouseholdsPage.css";
@@ -23,6 +26,23 @@ const TYPE_LABELS: Record<string, string> = {
   elderly_single: "Người cao tuổi neo đơn",
   orphan_guardian: "Hộ nuôi trẻ mồ côi"
 };
+
+const RELATIONSHIPS = [
+  "Chủ hộ",
+  "Vợ",
+  "Chồng",
+  "Con trai",
+  "Con gái",
+  "Cha",
+  "Mẹ",
+  "Ông",
+  "Bà",
+  "Cháu",
+  "Anh",
+  "Chị",
+  "Em",
+  "Khác"
+];
 
 const STATUS_LABELS: Record<string, string> = {
   active: "Đang hoạt động",
@@ -44,6 +64,11 @@ export default function HouseholdsPage() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  const [editingRelationshipId, setEditingRelationshipId] =
+    useState<string | null>(null);
+
+  const [relationshipDraft, setRelationshipDraft] = useState("");
+
   const [pageError, setPageError] = useState("");
   const [error, setError] = useState("");
 
@@ -61,6 +86,12 @@ export default function HouseholdsPage() {
   const [form, setForm] = useState<HouseholdPayload>(emptyForm);
 
   const [showMemberForm, setShowMemberForm] = useState(false);
+
+  const [residentSearch, setResidentSearch] = useState("");
+  const [residentResults, setResidentResults] = useState<ResidentLookupItem[]>([]);
+  const [selectedResident, setSelectedResident] =
+    useState<ResidentLookupItem | null>(null);
+  const [residentSearching, setResidentSearching] = useState(false);
   const [memberForm, setMemberForm] = useState({
     residentId: "",
     relationship: "",
@@ -103,6 +134,48 @@ export default function HouseholdsPage() {
     return () => clearTimeout(timer);
   }, [loadHouseholds]);
 
+  useEffect(() => {
+    if (!showMemberForm || selectedResident) {
+      return;
+    }
+
+    const keyword = residentSearch.trim();
+
+    if (keyword.length < 2) {
+      setResidentResults([]);
+      return;
+    }
+
+    let cancelled = false;
+
+    const timer = setTimeout(async () => {
+      try {
+        setResidentSearching(true);
+
+        const results = await searchResidents(keyword);
+
+        if (!cancelled) {
+          setResidentResults(results);
+        }
+      } catch (err) {
+        console.error("Lỗi tìm kiếm nhân khẩu:", err);
+
+        if (!cancelled) {
+          setResidentResults([]);
+        }
+      } finally {
+        if (!cancelled) {
+          setResidentSearching(false);
+        }
+      }
+    }, 350);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [residentSearch, showMemberForm, selectedResident]);
+
   async function openDetail(id: string): Promise<Household | null> {
     try {
       setDetailLoading(true);
@@ -128,6 +201,42 @@ export default function HouseholdsPage() {
     setEditing(false);
     setForm(emptyForm);
     setShowForm(true);
+  }
+
+  function startEditRelationship(member: HouseholdMember) {
+    setEditingRelationshipId(member.id);
+    setRelationshipDraft(member.relationship || "");
+    setError("");
+  }
+
+  async function handleSaveRelationship(member: HouseholdMember) {
+    if (!selected || !relationshipDraft.trim()) {
+      setError("Vui lòng chọn quan hệ.");
+      return;
+    }
+
+    try {
+      setSaving(true);
+      setError("");
+
+      await updateHouseholdMemberRelationship(
+        selected.id,
+        member.id,
+        relationshipDraft
+      );
+
+      await openDetail(selected.id);
+
+      setEditingRelationshipId(null);
+      setRelationshipDraft("");
+    } catch (err: any) {
+      setError(
+        err.response?.data?.message ||
+        "Không thể cập nhật quan hệ."
+      );
+    } finally {
+      setSaving(false);
+    }
   }
 
   function openEditForm(household: Household) {
@@ -176,6 +285,28 @@ export default function HouseholdsPage() {
     }
   }
 
+  function selectResident(resident: ResidentLookupItem) {
+    setSelectedResident(resident);
+    setResidentSearch(resident.fullName);
+    setResidentResults([]);
+
+    setMemberForm(previous => ({
+      ...previous,
+      residentId: resident.id
+    }));
+  }
+
+  function resetResidentSelection() {
+    setSelectedResident(null);
+    setResidentSearch("");
+    setResidentResults([]);
+
+    setMemberForm(previous => ({
+      ...previous,
+      residentId: ""
+    }));
+  }
+
   async function handleAddMember(
     event: React.FormEvent<HTMLFormElement>
   ) {
@@ -183,8 +314,8 @@ export default function HouseholdsPage() {
 
     if (!selected) return;
 
-    if (!memberForm.residentId.trim()) {
-      setError("Vui lòng nhập ID nhân khẩu.");
+    if (!selectedResident) {
+      setError("Vui lòng tìm và chọn nhân khẩu.");
       return;
     }
 
@@ -198,7 +329,8 @@ export default function HouseholdsPage() {
       setError("");
 
       await addHouseholdMember(selected.id, {
-        ...memberForm
+        ...memberForm,
+        residentId: selectedResident.id
       });
 
       await openDetail(selected.id);
@@ -217,6 +349,7 @@ export default function HouseholdsPage() {
         err.response?.data?.message ||
         "Không thể thêm thành viên."
       );
+      setShowMemberForm(false);
     } finally {
       setSaving(false);
     }
@@ -592,7 +725,11 @@ export default function HouseholdsPage() {
                   <h3>Thành viên hộ gia đình</h3>
                   <button
                     className="household-primary-btn"
-                    onClick={() => setShowMemberForm(true)}
+                    onClick={() => {
+                      setError("");
+                      resetResidentSelection();
+                      setShowMemberForm(true);
+                    }}
                   >
                     ＋ Thêm thành viên
                   </button>
@@ -617,7 +754,24 @@ export default function HouseholdsPage() {
                           <tr key={member.id}>
                             <td>{member.resident?.residentCode || "—"}</td>
                             <td>{member.resident?.fullName || member.residentId}</td>
-                            <td>{member.relationship}</td>
+                            <td>
+                              {editingRelationshipId === member.id ? (
+                                <select
+                                  value={relationshipDraft}
+                                  onChange={event => setRelationshipDraft(event.target.value)}
+                                >
+                                  <option value="">Chọn quan hệ</option>
+
+                                  {RELATIONSHIPS.map(item => (
+                                    <option key={item} value={item}>
+                                      {item}
+                                    </option>
+                                  ))}
+                                </select>
+                              ) : (
+                                member.relationship || "—"
+                              )}
+                            </td>
                             <td>
                               {member.isHead ? (
                                 <span className="household-head-label">Chủ hộ</span>
@@ -625,6 +779,35 @@ export default function HouseholdsPage() {
                             </td>
                             <td>
                               <div className="household-actions">
+                                {editingRelationshipId === member.id ? (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleSaveRelationship(member)}
+                                      disabled={saving}
+                                    >
+                                      {saving ? "Đang lưu..." : "Lưu"}
+                                    </button>
+
+                                    <button
+                                      type="button"
+                                      className="danger"
+                                      onClick={() => {
+                                        setEditingRelationshipId(null);
+                                        setRelationshipDraft("");
+                                      }}
+                                    >
+                                      Hủy
+                                    </button>
+                                  </>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => startEditRelationship(member)}
+                                  >
+                                    Sửa quan hệ
+                                  </button>
+                                )}
                                 {!member.isHead && (
                                   <button onClick={() => handleChangeHead(member)}>
                                     Chuyển chủ hộ
@@ -676,16 +859,142 @@ export default function HouseholdsPage() {
               </button>
             </div>
 
-            <label>ID nhân khẩu *</label>
-            <input
-              required
-              value={memberForm.residentId}
-              onChange={event => setMemberForm({
-                ...memberForm,
-                residentId: event.target.value
-              })}
-              placeholder="Nhập UUID nhân khẩu"
-            />
+            <div className="resident-lookup">
+              <label>Tìm nhân khẩu *</label>
+
+              <div className="resident-search-input">
+                <input
+                  type="search"
+                  value={residentSearch}
+                  disabled={!!selectedResident}
+                  onChange={event => {
+                    setResidentSearch(event.target.value);
+                    setSelectedResident(null);
+
+                    setMemberForm(previous => ({
+                      ...previous,
+                      residentId: ""
+                    }));
+                  }}
+                  placeholder="Nhập họ tên, mã nhân khẩu hoặc số CCCD..."
+                />
+
+                {selectedResident && (
+                  <button
+                    type="button"
+                    onClick={resetResidentSelection}
+                    title="Chọn nhân khẩu khác"
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+
+              {!selectedResident && residentSearch.trim().length >= 2 && (
+                <div className="resident-search-results">
+                  {residentSearching ? (
+                    <p className="resident-search-message">
+                      Đang tìm kiếm nhân khẩu...
+                    </p>
+                  ) : residentResults.length > 0 ? (
+                    residentResults.map(resident => (
+                      <button
+                        type="button"
+                        key={resident.id}
+                        className="resident-search-item"
+                        onClick={() => selectResident(resident)}
+                      >
+                        <strong>{resident.fullName}</strong>
+
+                        <span>
+                          Mã: {resident.residentCode}
+                          {" · "}
+                          CCCD: {resident.nationalId || "Chưa cập nhật"}
+                        </span>
+
+                        <span>
+                          Ngày sinh: {resident.birthDate || "Chưa cập nhật"}
+                          {" · "}
+                          Giới tính: {
+                            resident.gender === "male"
+                              ? "Nam"
+                              : resident.gender === "female"
+                                ? "Nữ"
+                                : resident.gender === "other"
+                                  ? "Khác"
+                                  : "Chưa cập nhật"
+                          }
+                        </span>
+                      </button>
+                    ))
+                  ) : (
+                    <p className="resident-search-message">
+                      Không tìm thấy nhân khẩu phù hợp.
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {selectedResident && (
+                <div className="resident-selected-card">
+                  <div className="resident-selected-header">
+                    <strong>Thông tin nhân khẩu đã chọn</strong>
+                    <span>Đã chọn</span>
+                  </div>
+
+                  <div className="resident-selected-info">
+                    <div>
+                      <span>Họ và tên</span>
+                      <strong>{selectedResident.fullName}</strong>
+                    </div>
+
+                    <div>
+                      <span>Mã nhân khẩu</span>
+                      <strong>{selectedResident.residentCode}</strong>
+                    </div>
+
+                    <div>
+                      <span>Số CCCD</span>
+                      <strong>{selectedResident.nationalId || "Chưa cập nhật"}</strong>
+                    </div>
+
+                    <div>
+                      <span>Ngày sinh</span>
+                      <strong>{selectedResident.birthDate || "Chưa cập nhật"}</strong>
+                    </div>
+
+                    <div>
+                      <span>Giới tính</span>
+                      <strong>
+                        {selectedResident.gender === "male"
+                          ? "Nam"
+                          : selectedResident.gender === "female"
+                            ? "Nữ"
+                            : selectedResident.gender === "other"
+                              ? "Khác"
+                              : "Chưa cập nhật"}
+                      </strong>
+                    </div>
+
+                    <div>
+                      <span>Số điện thoại</span>
+                      <strong>{selectedResident.phone || "Chưa cập nhật"}</strong>
+                    </div>
+
+                    <div className="resident-selected-address">
+                      <span>Địa chỉ thường trú</span>
+                      <strong>
+                        {selectedResident.permanentAddress || "Chưa cập nhật"}
+                      </strong>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <small className="resident-search-hint">
+                Có thể tìm bằng họ tên, mã nhân khẩu hoặc CCCD.
+              </small>
+            </div>
 
             <label>Quan hệ với chủ hộ *</label>
             <select

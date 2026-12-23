@@ -146,4 +146,28 @@ export class HouseholdController {
       return handleError(res, error);
     }
   }
+
+  async updateMemberRelationship(req: Request, res: Response) {
+    try {
+      const householdId = String(req.params.householdId);
+      const memberId = String(req.params.memberId);
+      const { relationship } = req.body;
+
+      const result = await service.updateMemberRelationship(
+        householdId,
+        memberId,
+        relationship
+      );
+
+      return res.json({
+        success: true,
+        data: result
+      });
+    } catch (error: any) {
+      return res.status(error.statusCode || 400).json({
+        success: false,
+        message: error.message || "Không thể cập nhật quan hệ."
+      });
+    }
+  }
 }
