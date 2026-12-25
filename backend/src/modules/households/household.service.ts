@@ -14,10 +14,10 @@ function isValidDateOnly(value?: string): boolean {
 }
 
 function todayDateOnly(): string {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${now.getFullYear()}-${month}-${day}`;
+    const now = new Date();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+    return `${now.getFullYear()}-${month}-${day}`;
 }
 
 export class HouseholdService {
@@ -163,13 +163,26 @@ export class HouseholdService {
     }
 
     // Tạo hộ gia đình và ghi nhận lịch sử trong cùng transaction.
+    // Tạo hộ gia đình và ghi nhận lịch sử trong cùng transaction.
     async create(data: {
+        householdCode: string;
         address: string;
         hamlet?: string;
         householdType?: string;
         notes?: string;
     }, actorUserId?: string) {
-        if (!data.address?.trim()) {
+        const householdCode = data.householdCode?.trim();
+        const address = data.address?.trim();
+
+        if (!householdCode) {
+            throw new Error("Mã hộ gia đình không được để trống");
+        }
+
+        if (householdCode.length > 30) {
+            throw new Error("Mã hộ gia đình không được vượt quá 30 ký tự");
+        }
+
+        if (!address) {
             throw new Error("Địa chỉ hộ gia đình không được để trống");
         }
 
@@ -178,14 +191,27 @@ export class HouseholdService {
         await runner.startTransaction();
 
         try {
+            // Kiểm tra mã hộ đã tồn tại chưa.
+            const existingHousehold = await runner.manager.findOne(Household, {
+                where: { householdCode }
+            });
+
+            if (existingHousehold) {
+                throw Object.assign(
+                    new Error("Mã hộ gia đình đã tồn tại. Vui lòng sử dụng mã khác."),
+                    { statusCode: 409 }
+                );
+            }
+
             const household = runner.manager.create(Household, {
-                householdCode: `HK-${randomUUID().slice(0, 8).toUpperCase()}`,
-                address: data.address.trim(),
+                householdCode,
+                address,
                 hamlet: data.hamlet?.trim() || undefined,
                 householdType: data.householdType || undefined,
                 notes: data.notes?.trim() || undefined,
                 status: "active"
             });
+
             const saved = await runner.manager.save(Household, household);
 
             await recordHouseholdChange(runner.manager, {
@@ -205,8 +231,18 @@ export class HouseholdService {
 
             await runner.commitTransaction();
             return saved;
-        } catch (error) {
+
+        } catch (error: any) {
             await runner.rollbackTransaction();
+
+            // Phòng trường hợp hai yêu cầu tạo cùng mã hộ xảy ra đồng thời.
+            if (error?.code === "23505") {
+                throw Object.assign(
+                    new Error("Mã hộ gia đình đã tồn tại. Vui lòng sử dụng mã khác."),
+                    { statusCode: 409 }
+                );
+            }
+
             throw error;
         } finally {
             await runner.release();
@@ -214,9 +250,11 @@ export class HouseholdService {
     }
 
     // Cập nhật thông tin hộ và lưu giá trị trước/sau trong cùng transaction.
+    // Cập nhật thông tin hộ và lưu giá trị trước/sau trong cùng transaction.
     async update(
         id: string,
         data: {
+            householdCode?: string;
             address?: string;
             hamlet?: string;
             householdType?: string;
@@ -236,32 +274,89 @@ export class HouseholdService {
             });
 
             if (!household) {
-                throw Object.assign(new Error("Không tìm thấy hộ gia đình"), { statusCode: 404 });
+                throw Object.assign(
+                    new Error("Không tìm thấy hộ gia đình"),
+                    { statusCode: 404 }
+                );
             }
 
             const previousValue: Record<string, unknown> = {};
             const newValue: Record<string, unknown> = {};
-            const fields = ["address", "hamlet", "householdType", "notes", "status"] as const;
+
+            const fields = [
+                "householdCode",
+                "address",
+                "hamlet",
+                "householdType",
+                "notes",
+                "status"
+            ] as const;
 
             for (const field of fields) {
                 if (data[field] === undefined) continue;
-                const next = typeof data[field] === "string" ? data[field]!.trim() : data[field];
-                if (field === "address" && !next) throw new Error("Địa chỉ không được để trống");
-                if (field === "status" && !["active", "separated"].includes(String(next))) {
+
+                const next = typeof data[field] === "string"
+                    ? data[field]!.trim()
+                    : data[field];
+
+                if (field === "householdCode") {
+                    if (!next) {
+                        throw new Error("Mã hộ gia đình không được để trống");
+                    }
+
+                    if (String(next).length > 30) {
+                        throw new Error("Mã hộ gia đình không được vượt quá 30 ký tự");
+                    }
+                }
+
+                if (field === "address" && !next) {
+                    throw new Error("Địa chỉ hộ gia đình không được để trống");
+                }
+
+                if (
+                    field === "status" &&
+                    !["active", "separated"].includes(String(next))
+                ) {
                     throw new Error("Trạng thái hộ gia đình không hợp lệ");
                 }
+
+                // Chỉ kiểm tra trùng khi mã hộ thực sự thay đổi.
+                if (
+                    field === "householdCode" &&
+                    next !== household.householdCode
+                ) {
+                    const existingHousehold = await runner.manager
+                        .createQueryBuilder(Household, "household")
+                        .where("household.householdCode = :householdCode", {
+                            householdCode: next
+                        })
+                        .andWhere("household.id != :id", { id })
+                        .getOne();
+
+                    if (existingHousehold) {
+                        throw Object.assign(
+                            new Error("Mã hộ gia đình đã được sử dụng bởi hộ khác."),
+                            { statusCode: 409 }
+                        );
+                    }
+                }
+
                 const current = household[field];
+
                 if (current !== next) {
                     previousValue[field] = current ?? null;
                     newValue[field] = next || null;
+
                     (household as any)[field] = next || undefined;
                 }
             }
 
             const saved = await runner.manager.save(Household, household);
+
+            // Chỉ ghi lịch sử khi thực sự có thay đổi.
             if (Object.keys(newValue).length > 0) {
                 await recordHouseholdChange(runner.manager, {
-                createdBy: actorUserId,
+                    createdBy: actorUserId,
                     householdId: id,
                     changeType: "info_update",
                     effectiveDate: todayDateOnly(),
@@ -274,8 +369,17 @@ export class HouseholdService {
 
             await runner.commitTransaction();
             return saved;
-        } catch (error) {
+
+        } catch (error: any) {
             await runner.rollbackTransaction();
+
+            if (error?.code === "23505") {
+                throw Object.assign(
+                    new Error("Mã hộ gia đình đã tồn tại. Vui lòng sử dụng mã khác."),
+                    { statusCode: 409 }
+                );
+            }
+
             throw error;
         } finally {
             await runner.release();
@@ -359,7 +463,7 @@ export class HouseholdService {
                     if (previousHead.relationship === "Chủ hộ") previousHead.relationship = "Khác";
                     await runner.manager.save(HouseholdMember, previousHead);
                     await recordResidentChange(runner.manager, {
-                createdBy: actorUserId,
+                        createdBy: actorUserId,
                         residentId: previousHead.residentId,
                         changeType: "head_change",
                         effectiveDate: data.startDate || todayDateOnly(),
@@ -776,7 +880,7 @@ export class HouseholdService {
             });
             if (previousHead && previousHeadResident) {
                 await recordResidentChange(runner.manager, {
-                createdBy: actorUserId,
+                    createdBy: actorUserId,
                     residentId: previousHeadResident.id,
                     changeType: "head_change",
                     effectiveDate: todayDateOnly(),
@@ -788,7 +892,7 @@ export class HouseholdService {
             }
             if (resident) {
                 await recordResidentChange(runner.manager, {
-                createdBy: actorUserId,
+                    createdBy: actorUserId,
                     residentId: resident.id,
                     changeType: "head_change",
                     effectiveDate: todayDateOnly(),
@@ -905,7 +1009,7 @@ export class HouseholdService {
                     fullName: resident.fullName
                 });
                 await recordResidentChange(runner.manager, {
-                createdBy: actorUserId,
+                    createdBy: actorUserId,
                     residentId: member.residentId,
                     changeType: "household_split",
                     effectiveDate: data.effectiveDate,
@@ -931,7 +1035,7 @@ export class HouseholdService {
                 replacementHead.relationship = "Chủ hộ";
                 await runner.manager.save(HouseholdMember, replacementHead);
                 await recordResidentChange(runner.manager, {
-                createdBy: actorUserId,
+                    createdBy: actorUserId,
                     residentId: replacementHead.residentId,
                     changeType: "head_change",
                     effectiveDate: data.effectiveDate,
@@ -1067,7 +1171,7 @@ export class HouseholdService {
                     fullName: resident.fullName
                 });
                 await recordResidentChange(runner.manager, {
-                createdBy: actorUserId,
+                    createdBy: actorUserId,
                     residentId: member.residentId,
                     changeType: "household_merge",
                     effectiveDate: data.effectiveDate,

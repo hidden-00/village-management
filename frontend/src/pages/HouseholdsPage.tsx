@@ -61,6 +61,7 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 const emptyForm: HouseholdPayload = {
+  householdCode: "",
   address: "",
   hamlet: "Lạc Điền",
   householdType: "",
@@ -82,6 +83,7 @@ export default function HouseholdsPage() {
 
   const [pageError, setPageError] = useState("");
   const [error, setError] = useState("");
+  const [errorForm, setErrorForm] = useState("");
 
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
@@ -289,7 +291,8 @@ export default function HouseholdsPage() {
   function openEditForm(household: Household) {
     setEditing(true);
     setForm({
-      address: household.address,
+      householdCode: household.householdCode || "",
+      address: household.address || "",
       hamlet: household.hamlet || "",
       householdType: household.householdType || "",
       notes: household.notes || "",
@@ -303,27 +306,41 @@ export default function HouseholdsPage() {
   ) {
     event.preventDefault();
 
-    if (!form.address.trim()) {
-      setError("Vui lòng nhập địa chỉ hộ gia đình.");
+    if (!form.householdCode?.trim()) {
+      setErrorForm("Vui lòng nhập mã hộ gia đình.");
       return;
     }
 
+    if (!form.address.trim()) {
+      setErrorForm("Vui lòng nhập địa chỉ hộ gia đình.");
+      return;
+    }
+
+    const payload: HouseholdPayload = {
+      ...form,
+      householdCode: form.householdCode.trim(),
+      address: form.address.trim(),
+      hamlet: form.hamlet?.trim() || undefined,
+      householdType: form.householdType || undefined,
+      notes: form.notes?.trim() || undefined
+    };
+
     try {
       setSaving(true);
-      setError("");
+      setErrorForm("");
 
       if (editing && selected) {
-        await updateHousehold(selected.id, form);
+        await updateHousehold(selected.id, payload);
         await openDetail(selected.id);
       } else {
-        const created = await createHousehold(form);
+        const created = await createHousehold(payload);
         await openDetail(created.id);
       }
 
       setShowForm(false);
       await loadHouseholds();
     } catch (err: any) {
-      setError(
+      setErrorForm(
         err.response?.data?.message ||
         "Không thể lưu thông tin hộ gia đình."
       );
@@ -347,6 +364,7 @@ export default function HouseholdsPage() {
     setSelectedResident(null);
     setResidentSearch("");
     setResidentResults([]);
+    setErrorForm("");
 
     setMemberForm(previous => ({
       ...previous,
@@ -362,18 +380,18 @@ export default function HouseholdsPage() {
     if (!selected) return;
 
     if (!selectedResident) {
-      setError("Vui lòng tìm và chọn nhân khẩu.");
+      setErrorForm("Vui lòng tìm và chọn nhân khẩu.");
       return;
     }
 
     if (!memberForm.relationship.trim()) {
-      setError("Vui lòng nhập quan hệ với chủ hộ.");
+      setErrorForm("Vui lòng nhập quan hệ với chủ hộ.");
       return;
     }
 
     try {
       setSaving(true);
-      setError("");
+      setErrorForm("");
 
       await addHouseholdMember(selected.id, {
         ...memberForm,
@@ -392,7 +410,7 @@ export default function HouseholdsPage() {
         notes: ""
       });
     } catch (err: any) {
-      setError(
+      setErrorForm(
         err.response?.data?.message ||
         "Không thể thêm thành viên."
       );
@@ -503,7 +521,7 @@ export default function HouseholdsPage() {
     if (!selected) return;
     try {
       setSaving(true);
-      setError("");
+      setErrorForm("");
       await mergeHousehold(selected.id, {
         ...mergeForm,
         notes: mergeForm.notes || undefined
@@ -512,7 +530,7 @@ export default function HouseholdsPage() {
       await loadHouseholds();
       await openDetail(selected.id);
     } catch (err: any) {
-      setError(err.response?.data?.message || "Không thể nhập hộ gia đình.");
+      setErrorForm(err.response?.data?.message || "Không thể nhập hộ gia đình.");
     } finally {
       setSaving(false);
     }
@@ -781,6 +799,21 @@ export default function HouseholdsPage() {
               <button type="button" onClick={() => setShowForm(false)}>×</button>
             </div>
 
+            {errorForm && (
+              <div className="alert alert-error" role="alert">
+                {errorForm}
+              </div>
+            )}
+
+            <label>Mã hộ gia đình *</label>
+            <input
+              required
+              value={form.householdCode || ""}
+              onChange={event => updateForm("householdCode", event.target.value)}
+              placeholder="Nhập mã hộ gia đình"
+              autoComplete="off"
+            />
+
             <label>Địa chỉ hộ gia đình *</label>
             <input
               required
@@ -853,7 +886,12 @@ export default function HouseholdsPage() {
           <div className="household-modal household-detail-modal">
             <div className="household-modal-header">
               <h2>Thông tin hộ gia đình</h2>
-              <button onClick={() => setSelected(null)}>×</button>
+              <button onClick={() => {
+                setSelected(null);
+                setError("");
+              }}>
+                ×
+              </button>
             </div>
 
             {error && (
@@ -1068,13 +1106,16 @@ export default function HouseholdsPage() {
               <h2>Thêm thành viên vào hộ</h2>
               <button
                 type="button"
-                onClick={() => setShowMemberForm(false)}
+                onClick={() => {
+                   setShowMemberForm(false);
+                   setErrorForm("");
+                }}
               >
                 ×
               </button>
             </div>
 
-            {error && <div className="household-error" role="alert">{error}</div>}
+            {errorForm && <div className="household-error" role="alert">{errorForm}</div>}
             <div className="resident-lookup">
               <label>Tìm nhân khẩu *</label>
 
@@ -1285,7 +1326,18 @@ export default function HouseholdsPage() {
               <button
                 type="button"
                 className="household-cancel-btn"
-                onClick={() => setShowMemberForm(false)}
+                onClick={() => {
+                  setShowMemberForm(false);
+                  setErrorForm("");
+                  resetResidentSelection();
+                  setMemberForm({
+                    residentId: "",
+                    relationship: "",
+                    startDate: todayInputDate(),
+                    isHead: false,
+                    notes: ""
+                  });
+                }}
               >
                 Hủy
               </button>
@@ -1306,7 +1358,12 @@ export default function HouseholdsPage() {
           <form className="household-modal household-operation-modal" onSubmit={handleSplitHousehold}>
             <div className="household-modal-header">
               <h2>Tách hộ gia đình</h2>
-              <button type="button" onClick={() => setShowSplitForm(false)}>×</button>
+              <button type="button" onClick={() => {
+                setShowSplitForm(false);
+                setError("");
+              }}>
+                ×
+              </button>
             </div>
             {error && <div className="household-error" role="alert">{error}</div>}
             <p className="household-form-hint">
@@ -1384,7 +1441,10 @@ export default function HouseholdsPage() {
             <textarea rows={2} value={splitForm.notes}
               onChange={event => setSplitForm({ ...splitForm, notes: event.target.value })} />
             <div className="household-modal-actions">
-              <button type="button" className="household-cancel-btn" onClick={() => setShowSplitForm(false)} disabled={saving}>Hủy</button>
+              <button type="button" className="household-cancel-btn" onClick={() => {
+                setShowSplitForm(false);
+                setError("");
+              }} disabled={saving}>Hủy</button>
               <button type="submit" className="household-primary-btn" disabled={saving}>
                 {saving ? "Đang xử lý..." : "Xác nhận tách hộ"}
               </button>
@@ -1398,9 +1458,14 @@ export default function HouseholdsPage() {
           <form className="household-modal household-operation-modal" onSubmit={handleMergeHousehold}>
             <div className="household-modal-header">
               <h2>Nhập hộ gia đình</h2>
-              <button type="button" onClick={() => setShowMergeForm(false)}>×</button>
+              <button type="button" onClick={() => {
+                setShowMergeForm(false);
+                setErrorForm("");
+              }}>
+                ×
+              </button>
             </div>
-            {error && <div className="household-error" role="alert">{error}</div>}
+            {errorForm && <div className="household-error" role="alert">{errorForm}</div>}
             <p className="household-form-hint">
               Toàn bộ thành viên của hộ nguồn sẽ được chuyển vào hộ <strong>{selected.householdCode}</strong>. Hộ nguồn sẽ được lưu trữ. Quan hệ với chủ hộ cần được rà soát sau khi nhập.
             </p>
@@ -1420,7 +1485,10 @@ export default function HouseholdsPage() {
             <textarea rows={2} value={mergeForm.notes}
               onChange={event => setMergeForm({ ...mergeForm, notes: event.target.value })} />
             <div className="household-modal-actions">
-              <button type="button" className="household-cancel-btn" onClick={() => setShowMergeForm(false)} disabled={saving}>Hủy</button>
+              <button type="button" className="household-cancel-btn" onClick={() => {
+                setShowMergeForm(false);
+                setErrorForm("");
+              }} disabled={saving}>Hủy</button>
               <button type="submit" className="household-primary-btn" disabled={saving || mergeCandidates.length === 0}>
                 {saving ? "Đang xử lý..." : "Xác nhận nhập hộ"}
               </button>
@@ -1434,7 +1502,12 @@ export default function HouseholdsPage() {
           <form className="household-modal" onSubmit={handleEndMember}>
             <div className="household-modal-header">
               <h2>{endForm.changeType === "death" ? "Ghi nhận khai tử" : "Kết thúc tư cách thành viên"}</h2>
-              <button type="button" onClick={() => setEndingMember(null)}>×</button>
+              <button type="button" onClick={() => {
+                setEndingMember(null);
+                setError("");
+              }}>
+                ×
+              </button>
             </div>
             {error && <div className="household-error" role="alert">{error}</div>}
             <p className="household-form-hint">
@@ -1455,7 +1528,10 @@ export default function HouseholdsPage() {
               onChange={event => setEndForm({ ...endForm, notes: event.target.value })} />
             <div className="household-modal-actions">
               <button type="button" className="household-cancel-btn"
-                onClick={() => setEndingMember(null)} disabled={saving}>Hủy</button>
+                onClick={() => {
+                  setEndingMember(null);
+                  setError("");
+                }} disabled={saving}>Hủy</button>
               <button type="submit" className="household-primary-btn" disabled={saving}>
                 {saving ? "Đang lưu..." : "Xác nhận"}
               </button>
@@ -1469,7 +1545,12 @@ export default function HouseholdsPage() {
           <form className="household-modal" onSubmit={handleRegisterBirth}>
             <div className="household-modal-header">
               <h2>Đăng ký khai sinh</h2>
-              <button type="button" onClick={() => setShowBirthForm(false)}>×</button>
+              <button type="button" onClick={() => {
+                setShowBirthForm(false);
+                setError("");
+              }}>
+                ×
+              </button>
             </div>
             {error && <div className="household-error" role="alert">{error}</div>}
             <p className="household-form-hint">
@@ -1509,7 +1590,10 @@ export default function HouseholdsPage() {
               onChange={event => setBirthForm({ ...birthForm, notes: event.target.value })} />
             <div className="household-modal-actions">
               <button type="button" className="household-cancel-btn"
-                onClick={() => setShowBirthForm(false)} disabled={saving}>Hủy</button>
+                onClick={() => {
+                  setShowBirthForm(false);
+                  setError("");
+                }} disabled={saving}>Hủy</button>
               <button type="submit" className="household-primary-btn" disabled={saving}>
                 {saving ? "Đang lưu..." : "Đăng ký khai sinh"}
               </button>

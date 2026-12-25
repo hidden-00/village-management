@@ -15,6 +15,7 @@ interface Props {
   onChange: (value: string) => void;
   isOpen: boolean;
   onClose: () => void;
+  canAccessSettings: boolean;
 }
 
 const menus = [
@@ -29,7 +30,8 @@ export default function Sidebar({
   active,
   onChange,
   isOpen,
-  onClose
+  onClose,
+  canAccessSettings
 }: Props) {
   function selectMenu(id: string) {
     onChange(id);
@@ -89,13 +91,13 @@ export default function Sidebar({
         <div className="sidebar-bottom">
           <div className="sidebar-label">HỆ THỐNG</div>
 
-          <button
+          {canAccessSettings && <button
             className={`menu-item ${active === "settings" ? "active" : ""}`}
             onClick={() => selectMenu("settings")}
           >
             <Settings size={19} />
             <span>Cài đặt</span>
-          </button>
+          </button>}
 
           <div className="sidebar-version">
             <ShieldCheck size={16} />

@@ -7,6 +7,7 @@ import {
   logout
 } from "./services/auth.service";
 import type { AuthUser } from "./types/auth";
+import ForcePasswordPage from "./pages/ForcePasswordPage";
 
 export default function App() {
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -30,6 +31,10 @@ export default function App() {
 
   if (!user) {
     return <LoginPage onLogin={setUser} />;
+  }
+
+  if (user.mustChangePassword) {
+    return <ForcePasswordPage user={user} onComplete={setUser} />;
   }
 
   return <AppLayout user={user} onLogout={handleLogout} />;

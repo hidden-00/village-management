@@ -880,3 +880,25 @@
   background: #fff;
   border-top: 1px solid #e2e8f0;
 }
+
+/* Giới hạn chiều cao danh sách hộ khẩu */
+.household-table-container {
+  max-height: 55vh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+/* Giữ tiêu đề cột khi cuộn */
+.household-table-container .household-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+/* Màn hình nhỏ */
+@media (max-width: 767px) {
+  .household-table-container {
+    max-height: 52vh;
+  }
+}
+

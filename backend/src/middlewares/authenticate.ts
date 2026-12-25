@@ -63,7 +63,8 @@ export async function authenticate(
       userId: user.id,
       username: user.username,
       roles,
-      permissions
+      permissions,
+      mustChangePassword: user.mustChangePassword
     };
 
     next();

@@ -6,6 +6,7 @@ import type { AuthUser } from "../../types/auth";
 import ResidentsPage from "../../pages/ResidentsPage";
 import HouseholdsPage from "../../pages/HouseholdsPage";
 import ChangesPage from "../../pages/ChangesPage";
+import SettingsPage from "../../pages/SettingsPage";
 
 interface Props {
   user: AuthUser;
@@ -63,6 +64,7 @@ export default function AppLayout({ user, onLogout }: Props) {
         onChange={navigate}
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
+        canAccessSettings={user.roles.includes("ADMIN") || user.permissions.some(p => ["users.view", "users.create", "users.update", "users.lock", "roles.view"].includes(p))}
       />
 
       <main className="main-area">
@@ -82,6 +84,8 @@ export default function AppLayout({ user, onLogout }: Props) {
           ) :
             active === "changes" ? (
               <ChangesPage />
+             ) : active === "settings" ? (
+              <SettingsPage userId={user.id} permissions={user.permissions} roles={user.roles} />
             ) : (
               <div className="content-card placeholder-page">
                 <h2>

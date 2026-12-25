@@ -162,6 +162,22 @@ export const authController = {
     }
   },
 
+  async changePassword(req: Request, res: Response) {
+    try {
+      const { currentPassword, newPassword } = req.body || {};
+      if (typeof currentPassword !== "string" || typeof newPassword !== "string" || !currentPassword || !newPassword) {
+        return res.status(400).json({ success: false, message: "Vui lòng nhập mật khẩu hiện tại và mật khẩu mới" });
+      }
+      await authService.changePassword(req.auth!.userId, currentPassword, newPassword);
+      return res.json({ success: true, message: "Đổi mật khẩu thành công" });
+    } catch (error) {
+      const code = getErrorMessage(error);
+      if (code === "INVALID_CURRENT_PASSWORD") return res.status(400).json({ success: false, message: "Mật khẩu hiện tại không chính xác" });
+      if (code === "PASSWORD_TOO_SHORT") return res.status(400).json({ success: false, message: "Mật khẩu mới phải có ít nhất 8 ký tự" });
+      return res.status(500).json({ success: false, message: "Không thể đổi mật khẩu lúc này" });
+    }
+  },
+
   async me(req: Request, res: Response) {
     try {
       const userId = req.auth?.userId;

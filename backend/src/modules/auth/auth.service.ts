@@ -221,6 +221,20 @@ export class AuthService {
     return this.toSafeUser(user);
   }
 
+  async changePassword(userId: string, currentPassword: string, newPassword: string): Promise<void> {
+    if (newPassword.length < 8) throw new Error("PASSWORD_TOO_SHORT");
+    const user = await this.userRepository.createQueryBuilder("user")
+      .addSelect("user.passwordHash")
+      .where("user.id = :userId", { userId })
+      .getOne();
+    if (!user || user.status !== "active") throw new Error("ACCOUNT_DISABLED");
+    const valid = await bcrypt.compare(currentPassword, user.passwordHash);
+    if (!valid) throw new Error("INVALID_CURRENT_PASSWORD");
+    user.passwordHash = await bcrypt.hash(newPassword, 12);
+    user.mustChangePassword = false;
+    await this.userRepository.save(user);
+  }
+
   async revokeExpiredTokens(): Promise<void> {
     await this.refreshRepository.delete({
       expiresAt: LessThan(new Date())

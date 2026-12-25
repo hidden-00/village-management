@@ -25,5 +25,6 @@ router.post("/refresh", authController.refresh);
 router.post("/logout", authController.logout);
 
 router.get("/me", authenticate, authController.me);
+router.patch("/password", authenticate, authController.changePassword);
 
 export default router;

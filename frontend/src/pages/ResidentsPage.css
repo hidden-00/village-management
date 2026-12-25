@@ -846,3 +846,24 @@
   border-radius: 3px;
   font-size: 12px;
 }
+
+/* Giới hạn chiều cao danh sách nhân khẩu */
+.resident-table-wrapper {
+  max-height: 55vh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+/* Giữ tiêu đề cột khi cuộn */
+.resident-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+/* Màn hình nhỏ */
+@media (max-width: 767px) {
+  .resident-table-wrapper {
+    max-height: 52vh;
+  }
+}

@@ -55,6 +55,7 @@ export interface HouseholdListResponse {
 }
 
 export interface HouseholdPayload {
+  householdCode: string;
   address: string;
   hamlet?: string;
   householdType?: string;

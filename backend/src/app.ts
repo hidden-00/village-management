@@ -9,6 +9,7 @@ import residentRoutes from "./modules/residents/resident.routes";
 import dashboardRoutes from "./modules/dashboard/dashboard.routes";
 import householdRoutes from "./modules/households/household.routes";
 import householdChangeRoutes from "./modules/household-changes/household-change.routes";
+import settingsRoutes from "./modules/settings/settings.routes";
 
 import healthRoute from "./modules/health/health.route";
 import { authenticate } from "./middlewares/authenticate";
@@ -44,6 +45,16 @@ app.use(cookieParser());
 app.use("/api/v1/auth", authRoutes);
 
 app.use("/api/v1", authenticate);
+app.use("/api/v1", (req, res, next) => {
+  if (req.auth?.mustChangePassword) {
+    return res.status(403).json({
+      success: false,
+      code: "PASSWORD_CHANGE_REQUIRED",
+      message: "Bạn phải đổi mật khẩu trước khi tiếp tục sử dụng hệ thống"
+    });
+  }
+  next();
+});
 
 app.get("/api/v1", (_req, res) => {
   res.json({
@@ -58,5 +69,6 @@ app.use("/api/v1/dashboard", dashboardRoutes);
 app.use("/api/v1/residents", residentRoutes);
 app.use("/api/v1/households", householdRoutes);
 app.use("/api/v1/changes", householdChangeRoutes);
+app.use("/api/v1/settings", settingsRoutes);
 
 export default app;
