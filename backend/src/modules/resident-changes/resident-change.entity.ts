@@ -42,6 +42,9 @@ export class ResidentChange {
   @Column({ type: "text", nullable: true })
   notes?: string;
 
+  @Column({ name: "created_by", type: "uuid", nullable: true })
+  createdBy?: string | null;
+
   @CreateDateColumn({ name: "created_at", type: "timestamptz" })
   createdAt!: Date;
 

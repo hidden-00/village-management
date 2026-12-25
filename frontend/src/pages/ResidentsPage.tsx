@@ -18,7 +18,6 @@ import type {
     ResidentFormData,
     Gender,
     MaritalStatus,
-    ResidentStatus,
 } from "../types/resident";
 
 import {
@@ -102,6 +101,7 @@ export default function ResidentsPage() {
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
+    const [errorForm, setErrorForm] = useState("");
 
     const [modalMode, setModalMode] = useState<ModalMode | null>(null);
     const [selectedResident, setSelectedResident] = useState<Resident | null>(null);
@@ -162,6 +162,7 @@ export default function ResidentsPage() {
 
     const openEdit = async (resident: Resident) => {
         setError("");
+        setErrorForm("");
         try {
             const detail = await getResident(resident.id);
             setSelectedResident(detail);
@@ -245,7 +246,7 @@ export default function ResidentsPage() {
             closeModal();
             await loadResidents();
         } catch (err) {
-            setError(getErrorMessage(err, "Không thể lưu hồ sơ nhân khẩu."));
+            setErrorForm(getErrorMessage(err, "Không thể lưu hồ sơ nhân khẩu."));
         } finally {
             setSaving(false);
         }
@@ -494,6 +495,7 @@ export default function ResidentsPage() {
                                             : "Thông tin nhân khẩu"}
                                 </h2>
                                 <p>Thông tin hồ sơ nhân khẩu</p>
+                                {errorForm && <p className="resident-error" role="alert">{errorForm}</p>}
                             </div>
 
                             <button onClick={closeModal} aria-label="Đóng">
@@ -697,15 +699,14 @@ export default function ResidentsPage() {
                                         </Field>
 
                                         <Field label="Trạng thái cư trú">
-                                            <select
-                                                value={form.status}
-                                                onChange={(e) => updateField("status", e.target.value as ResidentStatus)}
-                                            >
-                                                <option value="active">Đang cư trú</option>
-                                                <option value="deceased">Đã mất</option>
-                                                <option value="moved_out">Đã chuyển đi</option>
-                                                <option value="archived">Đã lưu trữ</option>
-                                            </select>
+                                            <input
+                                                value={RESIDENT_STATUS_LABELS[form.status as keyof typeof RESIDENT_STATUS_LABELS] || "Đang cư trú"}
+                                                disabled
+                                                readOnly
+                                            />
+                                            <small className="resident-field-hint">
+                                                Trạng thái được cập nhật tự động khi ghi nhận chuyển đi hoặc khai tử.
+                                            </small>
                                         </Field>
                                     </div>
                                 </div>

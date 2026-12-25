@@ -5,6 +5,7 @@ import DashboardPage from "../../pages/DashboardPage";
 import type { AuthUser } from "../../types/auth";
 import ResidentsPage from "../../pages/ResidentsPage";
 import HouseholdsPage from "../../pages/HouseholdsPage";
+import ChangesPage from "../../pages/ChangesPage";
 
 interface Props {
   user: AuthUser;
@@ -78,16 +79,19 @@ export default function AppLayout({ user, onLogout }: Props) {
             <ResidentsPage />
           ) : active === "households" ? (
             <HouseholdsPage />
-          ) : (
-            <div className="content-card placeholder-page">
-              <h2>
-                {active === "changes" && "Biến động dân cư"}
-                {active === "reports" && "Báo cáo thống kê"}
-                {active === "settings" && "Cài đặt hệ thống"}
-              </h2>
-              <p>Module đang trong quá trình phát triển.</p>
-            </div>
-          )}
+          ) :
+            active === "changes" ? (
+              <ChangesPage />
+            ) : (
+              <div className="content-card placeholder-page">
+                <h2>
+                  {active === "changes" && "Biến động dân cư"}
+                  {active === "reports" && "Báo cáo thống kê"}
+                  {active === "settings" && "Cài đặt hệ thống"}
+                </h2>
+                <p>Module đang trong quá trình phát triển.</p>
+              </div>
+            )}
         </div>
       </main>
     </div>

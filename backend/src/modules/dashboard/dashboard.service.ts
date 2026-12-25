@@ -23,11 +23,14 @@ export class DashboardService {
           SELECT COUNT(*)
           FROM residents
           WHERE archived_at IS NULL
+            AND status = 'active'
         ) AS "totalResidents",
 
         (
           SELECT COUNT(*)
           FROM households
+          WHERE archived_at IS NULL
+            AND status = 'active'
         ) AS "totalHouseholds",
 
         (
@@ -41,7 +44,7 @@ export class DashboardService {
 
         (
           SELECT COUNT(*)
-          FROM resident_changes
+          FROM household_changes
           WHERE created_at >= DATE_TRUNC('month', CURRENT_DATE)
             AND created_at < DATE_TRUNC('month', CURRENT_DATE)
                                 + INTERVAL '1 month'
@@ -49,10 +52,11 @@ export class DashboardService {
         +
         (
           SELECT COUNT(*)
-          FROM household_changes
+          FROM resident_changes
           WHERE created_at >= DATE_TRUNC('month', CURRENT_DATE)
             AND created_at < DATE_TRUNC('month', CURRENT_DATE)
                                 + INTERVAL '1 month'
+            AND COALESCE(details->>'householdChangeRecorded', 'false') <> 'true'
         ) AS "residentChangesThisMonth"
     `);
 
@@ -66,6 +70,7 @@ export class DashboardService {
         COUNT(*) AS count
       FROM residents
       WHERE archived_at IS NULL
+        AND status = 'active'
       GROUP BY gender
       ORDER BY gender ASC
     `);

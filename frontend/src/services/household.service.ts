@@ -87,7 +87,10 @@ export const getHouseholds = async (params: {
   status?: string;
   householdType?: string;
 }): Promise<HouseholdListResponse> => {
-  const response = await api.get("/households", { params });
+  const response = await api.get("/households", {
+    params,
+    ...authConfig()
+  });
 
   return {
     data: Array.isArray(response.data.data)
@@ -148,11 +151,18 @@ export async function addHouseholdMember(
 
 export async function removeHouseholdMember(
   householdId: string,
-  memberId: string
+  memberId: string,
+  payload: {
+    effectiveDate?: string;
+    changeType?: "move_out" | "death";
+    documentNumber?: string;
+    documentDate?: string;
+    notes?: string;
+  } = {}
 ) {
   const response = await api.patch(
     `/households/${householdId}/members/${memberId}/end`,
-    {},
+    payload,
     authConfig()
   );
 
@@ -191,12 +201,15 @@ export async function searchResidents(
     params: {
       search: keyword,
       page: 1,
-      limit: 10,
-      status: "active"
-    }
+      limit: 100
+    },
+    ...authConfig()
   });
 
-  return response.data.data.items || [];
+  const items: ResidentLookupItem[] = response.data.data.items || [];
+  return items
+    .filter(item => item.status === "active" || item.status === "moved_out")
+    .slice(0, 10);
 }
 
 export async function updateHouseholdMemberRelationship(
@@ -210,5 +223,67 @@ export async function updateHouseholdMemberRelationship(
     authConfig()
   );
 
+  return response.data.data;
+}
+
+export interface BirthRegistrationPayload {
+  fullName: string;
+  birthDate: string;
+  gender?: string;
+  relationship?: string;
+  effectiveDate?: string;
+  documentNumber?: string;
+  documentDate?: string;
+  notes?: string;
+}
+
+export async function registerBirth(
+  householdId: string,
+  payload: BirthRegistrationPayload
+) {
+  const response = await api.post(
+    `/households/${householdId}/birth`,
+    payload,
+    authConfig()
+  );
+  return response.data.data;
+}
+
+export interface SplitHouseholdPayload {
+  address: string;
+  hamlet?: string;
+  householdType?: string;
+  memberIds: string[];
+  newHeadMemberId: string;
+  replacementHeadMemberId?: string;
+  effectiveDate: string;
+  notes?: string;
+}
+
+export async function splitHousehold(
+  householdId: string,
+  payload: SplitHouseholdPayload
+) {
+  const response = await api.post(
+    `/households/${householdId}/split`,
+    payload,
+    authConfig()
+  );
+  return response.data.data;
+}
+
+export async function mergeHousehold(
+  targetHouseholdId: string,
+  payload: {
+    sourceHouseholdId: string;
+    effectiveDate: string;
+    notes?: string;
+  }
+) {
+  const response = await api.post(
+    `/households/${targetHouseholdId}/merge`,
+    payload,
+    authConfig()
+  );
   return response.data.data;
 }

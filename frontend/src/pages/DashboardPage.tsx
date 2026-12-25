@@ -102,7 +102,7 @@ export default function DashboardPage({ user }: Props) {
       <div className="page-heading">
         <div>
           <span className="eyebrow">TỔNG QUAN HỆ THỐNG</span>
-          <h1>Dashboard</h1>
+          <h1>Tổng quan</h1>
           <p>Xin chào, {user.fullName}. Chúc bạn một ngày làm việc hiệu quả.</p>
         </div>
         <div className="date-chip">

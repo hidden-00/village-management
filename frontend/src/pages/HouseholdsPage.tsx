@@ -13,10 +13,20 @@ import {
   removeHouseholdMember,
   changeHouseholdHead,
   searchResidents,
+  registerBirth,
+  splitHousehold,
+  mergeHousehold,
   type ResidentLookupItem
 } from "../services/household.service";
 
 import "./HouseholdsPage.css";
+
+function todayInputDate(): string {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${month}-${day}`;
+}
 
 const TYPE_LABELS: Record<string, string> = {
   multi_generation: "Gia đình nhiều thế hệ",
@@ -46,7 +56,8 @@ const RELATIONSHIPS = [
 
 const STATUS_LABELS: Record<string, string> = {
   active: "Đang hoạt động",
-  inactive: "Ngừng hoạt động"
+  separated: "Đã tách hộ",
+  archived: "Đã lưu trữ"
 };
 
 const emptyForm: HouseholdPayload = {
@@ -86,6 +97,42 @@ export default function HouseholdsPage() {
   const [form, setForm] = useState<HouseholdPayload>(emptyForm);
 
   const [showMemberForm, setShowMemberForm] = useState(false);
+  const [showBirthForm, setShowBirthForm] = useState(false);
+  const [showSplitForm, setShowSplitForm] = useState(false);
+  const [showMergeForm, setShowMergeForm] = useState(false);
+  const [mergeCandidates, setMergeCandidates] = useState<Household[]>([]);
+  const [splitForm, setSplitForm] = useState({
+    address: "",
+    hamlet: "Lạc Điền",
+    householdType: "",
+    memberIds: [] as string[],
+    newHeadMemberId: "",
+    replacementHeadMemberId: "",
+    effectiveDate: todayInputDate(),
+    notes: ""
+  });
+  const [mergeForm, setMergeForm] = useState({
+    sourceHouseholdId: "",
+    effectiveDate: todayInputDate(),
+    notes: ""
+  });
+  const [endingMember, setEndingMember] = useState<HouseholdMember | null>(null);
+  const [endForm, setEndForm] = useState({
+    effectiveDate: todayInputDate(),
+    changeType: "move_out" as "move_out" | "death",
+    documentNumber: "",
+    documentDate: "",
+    notes: ""
+  });
+  const [birthForm, setBirthForm] = useState({
+    fullName: "",
+    birthDate: todayInputDate(),
+    gender: "",
+    relationship: "Con",
+    documentNumber: "",
+    documentDate: "",
+    notes: ""
+  });
 
   const [residentSearch, setResidentSearch] = useState("");
   const [residentResults, setResidentResults] = useState<ResidentLookupItem[]>([]);
@@ -95,7 +142,7 @@ export default function HouseholdsPage() {
   const [memberForm, setMemberForm] = useState({
     residentId: "",
     relationship: "",
-    startDate: new Date().toISOString().slice(0, 10),
+    startDate: todayInputDate(),
     isHead: false,
     notes: ""
   });
@@ -340,7 +387,7 @@ export default function HouseholdsPage() {
       setMemberForm({
         residentId: "",
         relationship: "",
-        startDate: new Date().toISOString().slice(0, 10),
+        startDate: todayInputDate(),
         isHead: false,
         notes: ""
       });
@@ -349,38 +396,158 @@ export default function HouseholdsPage() {
         err.response?.data?.message ||
         "Không thể thêm thành viên."
       );
-      setShowMemberForm(false);
     } finally {
       setSaving(false);
     }
   }
 
-  async function handleRemoveMember(member: HouseholdMember) {
+  function openEndMemberForm(
+    member: HouseholdMember,
+    changeType: "move_out" | "death"
+  ) {
     if (!selected) return;
-
     if (member.isHead) {
-      setError("Không thể kết thúc tư cách thành viên của chủ hộ. Vui lòng chuyển quyền chủ hộ cho thành viên khác trước.");
+      setError("Vui lòng chuyển quyền chủ hộ cho thành viên khác trước khi kết thúc tư cách thành viên hoặc ghi nhận khai tử.");
       return;
     }
+    setError("");
+    setEndingMember(member);
+    setEndForm({
+      effectiveDate: todayInputDate(),
+      changeType,
+      documentNumber: "",
+      documentDate: "",
+      notes: ""
+    });
+  }
 
-    const confirmed = window.confirm(
-      `Bạn có chắc muốn kết thúc tư cách thành viên của ${member.resident?.fullName}?`
-    );
-
-    if (!confirmed) return;
-
+  async function handleEndMember(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selected || !endingMember) return;
     try {
+      setSaving(true);
       setError("");
-
-      await removeHouseholdMember(selected.id, member.id);
-
+      await removeHouseholdMember(selected.id, endingMember.id, {
+        ...endForm,
+        documentNumber: endForm.documentNumber || undefined,
+        documentDate: endForm.documentDate || undefined,
+        notes: endForm.notes || undefined
+      });
+      setEndingMember(null);
       await openDetail(selected.id);
       await loadHouseholds();
     } catch (err: any) {
-      setError(
-        err.response?.data?.message ||
-        "Không thể kết thúc tư cách thành viên. Vui lòng thử lại."
-      );
+      setError(err.response?.data?.message || "Không thể cập nhật tư cách thành viên.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function openSplitForm() {
+    if (!selected) return;
+    setSplitForm({
+      address: selected.address,
+      hamlet: selected.hamlet || "Lạc Điền",
+      householdType: selected.householdType || "",
+      memberIds: [],
+      newHeadMemberId: "",
+      replacementHeadMemberId: "",
+      effectiveDate: todayInputDate(),
+      notes: ""
+    });
+    setShowSplitForm(true);
+  }
+
+  async function openMergeForm() {
+    if (!selected) return;
+    try {
+      setError("");
+      const result = await getHouseholds({ page: 1, limit: 100, status: "active" });
+      setMergeCandidates(result.data.filter(item => item.id !== selected.id));
+      setMergeForm({
+        sourceHouseholdId: "",
+        effectiveDate: todayInputDate(),
+        notes: ""
+      });
+      setShowMergeForm(true);
+    } catch (err: any) {
+      setError(err.response?.data?.message || "Không thể tải danh sách hộ để nhập.");
+    }
+  }
+
+  async function handleSplitHousehold(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selected) return;
+    try {
+      setSaving(true);
+      setError("");
+      const result = await splitHousehold(selected.id, {
+        ...splitForm,
+        householdType: splitForm.householdType || undefined,
+        replacementHeadMemberId: splitForm.replacementHeadMemberId || undefined,
+        notes: splitForm.notes || undefined
+      });
+      setShowSplitForm(false);
+      await loadHouseholds();
+      if (result?.household?.id) await openDetail(result.household.id);
+      else await openDetail(selected.id);
+    } catch (err: any) {
+      setError(err.response?.data?.message || "Không thể tách hộ gia đình.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleMergeHousehold(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selected) return;
+    try {
+      setSaving(true);
+      setError("");
+      await mergeHousehold(selected.id, {
+        ...mergeForm,
+        notes: mergeForm.notes || undefined
+      });
+      setShowMergeForm(false);
+      await loadHouseholds();
+      await openDetail(selected.id);
+    } catch (err: any) {
+      setError(err.response?.data?.message || "Không thể nhập hộ gia đình.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleRegisterBirth(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selected) return;
+    try {
+      setSaving(true);
+      setError("");
+      await registerBirth(selected.id, {
+        ...birthForm,
+        gender: birthForm.gender || undefined,
+        documentNumber: birthForm.documentNumber || undefined,
+        documentDate: birthForm.documentDate || undefined,
+        notes: birthForm.notes || undefined,
+        effectiveDate: birthForm.birthDate
+      });
+      setShowBirthForm(false);
+      setBirthForm({
+        fullName: "",
+        birthDate: todayInputDate(),
+        gender: "",
+        relationship: "Con",
+        documentNumber: "",
+        documentDate: "",
+        notes: ""
+      });
+      await openDetail(selected.id);
+      await loadHouseholds();
+    } catch (err: any) {
+      setError(err.response?.data?.message || "Không thể ghi nhận khai sinh.");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -472,7 +639,7 @@ export default function HouseholdsPage() {
         >
           <option value="">Tất cả trạng thái</option>
           <option value="active">Đang hoạt động</option>
-          <option value="inactive">Ngừng hoạt động</option>
+          <option value="separated">Đã tách hộ</option>
         </select>
 
         <select
@@ -723,16 +890,55 @@ export default function HouseholdsPage() {
 
                 <div className="household-member-header">
                   <h3>Thành viên hộ gia đình</h3>
-                  <button
-                    className="household-primary-btn"
-                    onClick={() => {
-                      setError("");
-                      resetResidentSelection();
-                      setShowMemberForm(true);
-                    }}
-                  >
-                    ＋ Thêm thành viên
-                  </button>
+                  <div className="household-actions">
+                    <button
+                      className="household-secondary-btn"
+                      type="button"
+                      onClick={openSplitForm}
+                    >
+                      Tách hộ
+                    </button>
+                    <button
+                      className="household-secondary-btn"
+                      type="button"
+                      onClick={() => void openMergeForm()}
+                    >
+                      Nhập hộ
+                    </button>
+                    <button
+                      className="household-secondary-btn"
+                      type="button"
+                      onClick={() => {
+                        setError("");
+                        setBirthForm({
+                          fullName: "",
+                          birthDate: todayInputDate(),
+                          gender: "",
+                          relationship: "Con",
+                          documentNumber: "",
+                          documentDate: "",
+                          notes: ""
+                        });
+                        setShowBirthForm(true);
+                      }}
+                    >
+                      ＋ Khai sinh
+                    </button>
+                    <button
+                      className="household-primary-btn"
+                      onClick={() => {
+                        setError("");
+                        resetResidentSelection();
+                        setMemberForm(previous => ({
+                          ...previous,
+                          isHead: !(selected.members || []).some(member => !member.endDate)
+                        }));
+                        setShowMemberForm(true);
+                      }}
+                    >
+                      ＋ Thêm thành viên
+                    </button>
+                  </div>
                 </div>
 
                 <div className="household-members-table">
@@ -762,11 +968,13 @@ export default function HouseholdsPage() {
                                 >
                                   <option value="">Chọn quan hệ</option>
 
-                                  {RELATIONSHIPS.map(item => (
-                                    <option key={item} value={item}>
-                                      {item}
-                                    </option>
-                                  ))}
+                                  {RELATIONSHIPS
+                                    .filter(item => member.isHead ? item === "Chủ hộ" : item !== "Chủ hộ")
+                                    .map(item => (
+                                      <option key={item} value={item}>
+                                        {item}
+                                      </option>
+                                    ))}
                                 </select>
                               ) : (
                                 member.relationship || "—"
@@ -815,7 +1023,14 @@ export default function HouseholdsPage() {
                                 )}
                                 <button
                                   className="danger"
-                                  onClick={() => handleRemoveMember(member)}
+                                  onClick={() => openEndMemberForm(member, "death")}
+                                  title={member.isHead ? "Phải chuyển quyền chủ hộ trước" : "Ghi nhận khai tử"}
+                                >
+                                  Khai tử
+                                </button>
+                                <button
+                                  className="danger"
+                                  onClick={() => openEndMemberForm(member, "move_out")}
                                   title={
                                     member.isHead
                                       ? "Phải chuyển quyền chủ hộ trước"
@@ -859,6 +1074,7 @@ export default function HouseholdsPage() {
               </button>
             </div>
 
+            {error && <div className="household-error" role="alert">{error}</div>}
             <div className="resident-lookup">
               <label>Tìm nhân khẩu *</label>
 
@@ -925,6 +1141,9 @@ export default function HouseholdsPage() {
                                   : "Chưa cập nhật"
                           }
                         </span>
+                        {resident.status === "moved_out" && (
+                          <span>Đã chuyển đi · Có thể tiếp nhận trở lại</span>
+                        )}
                       </button>
                     ))
                   ) : (
@@ -1002,7 +1221,8 @@ export default function HouseholdsPage() {
               value={memberForm.relationship}
               onChange={event => setMemberForm({
                 ...memberForm,
-                relationship: event.target.value
+                relationship: event.target.value,
+                isHead: event.target.value === "Chủ hộ" ? true : memberForm.isHead
               })}
             >
               <option value="">Chọn quan hệ</option>
@@ -1042,7 +1262,10 @@ export default function HouseholdsPage() {
                 checked={memberForm.isHead}
                 onChange={event => setMemberForm({
                   ...memberForm,
-                  isHead: event.target.checked
+                  isHead: event.target.checked,
+                  relationship: event.target.checked
+                    ? "Chủ hộ"
+                    : memberForm.relationship === "Chủ hộ" ? "Khác" : memberForm.relationship
                 })}
               />
               Là chủ hộ
@@ -1072,6 +1295,223 @@ export default function HouseholdsPage() {
                 disabled={saving}
               >
                 {saving ? "Đang lưu..." : "Thêm thành viên"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {showSplitForm && selected && (
+        <div className="household-modal-overlay">
+          <form className="household-modal household-operation-modal" onSubmit={handleSplitHousehold}>
+            <div className="household-modal-header">
+              <h2>Tách hộ gia đình</h2>
+              <button type="button" onClick={() => setShowSplitForm(false)}>×</button>
+            </div>
+            {error && <div className="household-error" role="alert">{error}</div>}
+            <p className="household-form-hint">
+              Chọn thành viên chuyển sang hộ mới và chỉ định chủ hộ cho cả hộ mới lẫn hộ còn lại (nếu cần). Sau khi tách, hãy rà soát quan hệ của các thành viên với chủ hộ mới.
+            </p>
+            <label>Địa chỉ hộ mới *</label>
+            <input required value={splitForm.address}
+              onChange={event => setSplitForm({ ...splitForm, address: event.target.value })} />
+            <label>Thôn</label>
+            <input value={splitForm.hamlet}
+              onChange={event => setSplitForm({ ...splitForm, hamlet: event.target.value })} />
+            <label>Ngày tách hộ *</label>
+            <input required type="date" value={splitForm.effectiveDate}
+              onChange={event => setSplitForm({ ...splitForm, effectiveDate: event.target.value })} />
+
+            <div className="household-operation-member-list">
+              <strong>Thành viên chuyển sang hộ mới *</strong>
+              {(selected.members || []).filter(member => !member.endDate).map(member => (
+                <label key={member.id} className="household-operation-member">
+                  <input type="checkbox" checked={splitForm.memberIds.includes(member.id)}
+                    onChange={event => {
+                      const memberIds = event.target.checked
+                        ? [...splitForm.memberIds, member.id]
+                        : splitForm.memberIds.filter(id => id !== member.id);
+                      const remainingIds = (selected.members || [])
+                        .filter(item => !item.endDate && !memberIds.includes(item.id))
+                        .map(item => item.id);
+                      setSplitForm({
+                        ...splitForm,
+                        memberIds,
+                        newHeadMemberId: splitForm.newHeadMemberId && memberIds.includes(splitForm.newHeadMemberId)
+                          ? splitForm.newHeadMemberId
+                          : "",
+                        replacementHeadMemberId: remainingIds.includes(splitForm.replacementHeadMemberId)
+                          ? splitForm.replacementHeadMemberId
+                          : ""
+                      });
+                    }} />
+                  <span>
+                    <strong>{member.resident?.fullName || member.residentId}</strong>
+                    <small> ({member.resident?.residentCode || "—"} · {member.relationship}{member.isHead ? " · Chủ hộ hiện tại" : ""}) </small>
+                  </span>
+                </label>
+              ))}
+            </div>
+
+            <label>Chủ hộ mới *</label>
+            <select required value={splitForm.newHeadMemberId}
+              onChange={event => setSplitForm({ ...splitForm, newHeadMemberId: event.target.value })}>
+              <option value="">Chọn chủ hộ cho hộ mới</option>
+              {(selected.members || []).filter(member => !member.endDate && splitForm.memberIds.includes(member.id)).map(member => (
+                <option key={member.id} value={member.id}>{member.resident?.fullName || member.residentId}</option>
+              ))}
+            </select>
+
+            {(() => {
+              const active = (selected.members || []).filter(member => !member.endDate);
+              const currentHead = active.find(member => member.isHead);
+              const remaining = active.filter(member => !splitForm.memberIds.includes(member.id));
+              return (!currentHead || splitForm.memberIds.includes(currentHead.id)) && remaining.length > 0 ? (
+                <>
+                  <label>Chủ hộ mới của hộ cũ *</label>
+                  <select required value={splitForm.replacementHeadMemberId}
+                    onChange={event => setSplitForm({ ...splitForm, replacementHeadMemberId: event.target.value })}>
+                    <option value="">Chọn chủ hộ cho hộ còn lại</option>
+                    {remaining.map(member => (
+                      <option key={member.id} value={member.id}>{member.resident?.fullName || member.residentId}</option>
+                    ))}
+                  </select>
+                </>
+              ) : null;
+            })()}
+
+            <label>Ghi chú</label>
+            <textarea rows={2} value={splitForm.notes}
+              onChange={event => setSplitForm({ ...splitForm, notes: event.target.value })} />
+            <div className="household-modal-actions">
+              <button type="button" className="household-cancel-btn" onClick={() => setShowSplitForm(false)} disabled={saving}>Hủy</button>
+              <button type="submit" className="household-primary-btn" disabled={saving}>
+                {saving ? "Đang xử lý..." : "Xác nhận tách hộ"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {showMergeForm && selected && (
+        <div className="household-modal-overlay">
+          <form className="household-modal household-operation-modal" onSubmit={handleMergeHousehold}>
+            <div className="household-modal-header">
+              <h2>Nhập hộ gia đình</h2>
+              <button type="button" onClick={() => setShowMergeForm(false)}>×</button>
+            </div>
+            {error && <div className="household-error" role="alert">{error}</div>}
+            <p className="household-form-hint">
+              Toàn bộ thành viên của hộ nguồn sẽ được chuyển vào hộ <strong>{selected.householdCode}</strong>. Hộ nguồn sẽ được lưu trữ. Quan hệ với chủ hộ cần được rà soát sau khi nhập.
+            </p>
+            <label>Hộ gia đình cần nhập *</label>
+            <select required value={mergeForm.sourceHouseholdId}
+              onChange={event => setMergeForm({ ...mergeForm, sourceHouseholdId: event.target.value })}>
+              <option value="">Chọn hộ nguồn</option>
+              {mergeCandidates.map(item => (
+                <option key={item.id} value={item.id}>{item.householdCode} - {item.address}</option>
+              ))}
+            </select>
+            {mergeCandidates.length === 0 && <small>Không có hộ gia đình khác đang hoạt động.</small>}
+            <label>Ngày nhập hộ *</label>
+            <input required type="date" value={mergeForm.effectiveDate}
+              onChange={event => setMergeForm({ ...mergeForm, effectiveDate: event.target.value })} />
+            <label>Ghi chú</label>
+            <textarea rows={2} value={mergeForm.notes}
+              onChange={event => setMergeForm({ ...mergeForm, notes: event.target.value })} />
+            <div className="household-modal-actions">
+              <button type="button" className="household-cancel-btn" onClick={() => setShowMergeForm(false)} disabled={saving}>Hủy</button>
+              <button type="submit" className="household-primary-btn" disabled={saving || mergeCandidates.length === 0}>
+                {saving ? "Đang xử lý..." : "Xác nhận nhập hộ"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {endingMember && selected && (
+        <div className="household-modal-overlay">
+          <form className="household-modal" onSubmit={handleEndMember}>
+            <div className="household-modal-header">
+              <h2>{endForm.changeType === "death" ? "Ghi nhận khai tử" : "Kết thúc tư cách thành viên"}</h2>
+              <button type="button" onClick={() => setEndingMember(null)}>×</button>
+            </div>
+            {error && <div className="household-error" role="alert">{error}</div>}
+            <p className="household-form-hint">
+              Nhân khẩu: <strong>{endingMember.resident?.fullName || "—"}</strong>
+              {" · "}Mã: {endingMember.resident?.residentCode || "—"}
+            </p>
+            <label>{endForm.changeType === "death" ? "Ngày mất *" : "Ngày chuyển đi *"}</label>
+            <input required type="date" value={endForm.effectiveDate}
+              onChange={event => setEndForm({ ...endForm, effectiveDate: event.target.value })} />
+            <label>Số giấy tờ liên quan</label>
+            <input value={endForm.documentNumber}
+              onChange={event => setEndForm({ ...endForm, documentNumber: event.target.value })} />
+            <label>Ngày cấp giấy tờ</label>
+            <input type="date" value={endForm.documentDate}
+              onChange={event => setEndForm({ ...endForm, documentDate: event.target.value })} />
+            <label>Ghi chú / Lý do</label>
+            <textarea rows={2} value={endForm.notes}
+              onChange={event => setEndForm({ ...endForm, notes: event.target.value })} />
+            <div className="household-modal-actions">
+              <button type="button" className="household-cancel-btn"
+                onClick={() => setEndingMember(null)} disabled={saving}>Hủy</button>
+              <button type="submit" className="household-primary-btn" disabled={saving}>
+                {saving ? "Đang lưu..." : "Xác nhận"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {showBirthForm && selected && (
+        <div className="household-modal-overlay">
+          <form className="household-modal" onSubmit={handleRegisterBirth}>
+            <div className="household-modal-header">
+              <h2>Đăng ký khai sinh</h2>
+              <button type="button" onClick={() => setShowBirthForm(false)}>×</button>
+            </div>
+            {error && <div className="household-error" role="alert">{error}</div>}
+            <p className="household-form-hint">
+              Hệ thống sẽ tự tạo hồ sơ nhân khẩu, thêm trẻ vào hộ và ghi nhận biến động khai sinh.
+            </p>
+            <label>Họ và tên trẻ *</label>
+            <input required maxLength={150} value={birthForm.fullName}
+              onChange={event => setBirthForm({ ...birthForm, fullName: event.target.value })} />
+            <label>Ngày sinh *</label>
+            <input required type="date" value={birthForm.birthDate}
+              onChange={event => setBirthForm({ ...birthForm, birthDate: event.target.value })} />
+            <label>Giới tính</label>
+            <select value={birthForm.gender}
+              onChange={event => setBirthForm({ ...birthForm, gender: event.target.value })}>
+              <option value="">Chưa xác định</option>
+              <option value="male">Nam</option>
+              <option value="female">Nữ</option>
+              <option value="other">Khác</option>
+            </select>
+            <label>Quan hệ với chủ hộ</label>
+            <select value={birthForm.relationship}
+              onChange={event => setBirthForm({ ...birthForm, relationship: event.target.value })}>
+              <option value="Con">Con</option>
+              <option value="Con trai">Con trai</option>
+              <option value="Con gái">Con gái</option>
+              <option value="Cháu">Cháu</option>
+              <option value="Khác">Khác</option>
+            </select>
+            <label>Số giấy khai sinh (nếu có)</label>
+            <input value={birthForm.documentNumber}
+              onChange={event => setBirthForm({ ...birthForm, documentNumber: event.target.value })} />
+            <label>Ngày cấp giấy khai sinh</label>
+            <input type="date" value={birthForm.documentDate}
+              onChange={event => setBirthForm({ ...birthForm, documentDate: event.target.value })} />
+            <label>Ghi chú</label>
+            <textarea rows={2} value={birthForm.notes}
+              onChange={event => setBirthForm({ ...birthForm, notes: event.target.value })} />
+            <div className="household-modal-actions">
+              <button type="button" className="household-cancel-btn"
+                onClick={() => setShowBirthForm(false)} disabled={saving}>Hủy</button>
+              <button type="submit" className="household-primary-btn" disabled={saving}>
+                {saving ? "Đang lưu..." : "Đăng ký khai sinh"}
               </button>
             </div>
           </form>

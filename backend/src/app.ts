@@ -8,8 +8,10 @@ import authRoutes from "./modules/auth/auth.routes";
 import residentRoutes from "./modules/residents/resident.routes";
 import dashboardRoutes from "./modules/dashboard/dashboard.routes";
 import householdRoutes from "./modules/households/household.routes";
+import householdChangeRoutes from "./modules/household-changes/household-change.routes";
 
 import healthRoute from "./modules/health/health.route";
+import { authenticate } from "./middlewares/authenticate";
 
 const app = express();
 app.use("/api", (_req, res, next) => {
@@ -41,6 +43,8 @@ app.use(cookieParser());
 
 app.use("/api/v1/auth", authRoutes);
 
+app.use("/api/v1", authenticate);
+
 app.get("/api/v1", (_req, res) => {
   res.json({
     success: true,
@@ -53,5 +57,6 @@ app.use("/api/v1/health", healthRoute);
 app.use("/api/v1/dashboard", dashboardRoutes);
 app.use("/api/v1/residents", residentRoutes);
 app.use("/api/v1/households", householdRoutes);
+app.use("/api/v1/changes", householdChangeRoutes);
 
 export default app;

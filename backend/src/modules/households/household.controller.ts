@@ -59,7 +59,7 @@ export class HouseholdController {
 
   async create(req: Request, res: Response) {
     try {
-      const data = await service.create(req.body);
+      const data = await service.create(req.body, req.auth?.userId);
 
       return res.status(201).json({
         success: true,
@@ -73,7 +73,7 @@ export class HouseholdController {
 
   async update(req: Request<HouseholdParams>, res: Response) {
     try {
-      const data = await service.update(req.params.id, req.body);
+      const data = await service.update(req.params.id, req.body, req.auth?.userId);
 
       return res.json({
         success: true,
@@ -87,7 +87,7 @@ export class HouseholdController {
 
   async addMember(req: Request<HouseholdParams>, res: Response) {
     try {
-      const data = await service.addMember(req.params.id, req.body);
+      const data = await service.addMember(req.params.id, req.body, req.auth?.userId);
 
       return res.status(201).json({
         success: true,
@@ -99,11 +99,58 @@ export class HouseholdController {
     }
   }
 
+  async splitHousehold(req: Request<HouseholdParams>, res: Response) {
+    try {
+      const data = await service.splitHousehold(req.params.id, req.body, req.auth?.userId);
+      return res.status(201).json({
+        success: true,
+        message: "Tách hộ gia đình thành công.",
+        data
+      });
+    } catch (error) {
+      return handleError(res, error);
+    }
+  }
+
+  async mergeHousehold(req: Request<HouseholdParams>, res: Response) {
+    try {
+      const data = await service.mergeHousehold(req.params.id, req.body, req.auth?.userId);
+      return res.json({
+        success: true,
+        message: "Nhập hộ gia đình thành công.",
+        data
+      });
+    } catch (error) {
+      return handleError(res, error);
+    }
+  }
+
+  async createBirth(req: Request<HouseholdParams>, res: Response) {
+    try {
+      const data = await service.createBirth(req.params.id, req.body, req.auth?.userId);
+      return res.status(201).json({
+        success: true,
+        message: "Đã đăng ký khai sinh và thêm nhân khẩu vào hộ gia đình.",
+        data
+      });
+    } catch (error) {
+      return handleError(res, error);
+    }
+  }
+
   async removeMember(req: Request<HouseholdMemberParams>, res: Response) {
     try {
       const data = await service.removeMember(
         req.params.id,
-        req.params.memberId
+        req.params.memberId,
+        {
+          effectiveDate: req.body?.effectiveDate,
+          changeType: req.body?.changeType,
+          documentNumber: req.body?.documentNumber,
+          documentDate: req.body?.documentDate,
+          notes: req.body?.notes
+        },
+        req.auth?.userId
       );
 
       return res.json({
@@ -120,7 +167,8 @@ export class HouseholdController {
     try {
       const data = await service.changeHead(
         req.params.id,
-        req.params.memberId
+        req.params.memberId,
+        req.auth?.userId
       );
 
       return res.json({
@@ -135,7 +183,7 @@ export class HouseholdController {
 
   async archive(req: Request<HouseholdParams>, res: Response) {
     try {
-      const data = await service.archive(req.params.id);
+      const data = await service.archive(req.params.id, req.auth?.userId);
 
       return res.json({
         success: true,
@@ -156,7 +204,8 @@ export class HouseholdController {
       const result = await service.updateMemberRelationship(
         householdId,
         memberId,
-        relationship
+        relationship,
+        req.auth?.userId
       );
 
       return res.json({

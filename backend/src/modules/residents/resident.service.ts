@@ -1,7 +1,9 @@
 
 import { AppDataSource } from "../../config/database";
 import { Resident } from "./resident.entity";
-import { IsNull } from "typeorm";
+import { EntityManager, IsNull } from "typeorm";
+import { HouseholdMember } from "../household-members/household-member.entity";
+import { recordHouseholdChange, recordResidentChange } from "../household-changes/change-recorder";
 
 export interface ResidentQuery {
   page?: number;
@@ -65,6 +67,19 @@ const editableFields = [
   "status",
   "notes",
 ] as const;
+
+function isValidDateOnly(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+function todayDateOnly(): string {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${month}-${day}`;
+}
 
 function normalizeName(value: string): string {
   return value.trim().replace(/\s+/g, " ").toLocaleLowerCase("vi");
@@ -209,7 +224,7 @@ export class ResidentService {
     return resident;
   }
 
-  async create(data: CreateResidentDto) {
+  async create(data: CreateResidentDto, actorUserId?: string) {
     validatePayload(data);
 
     if (!data.fullName?.trim()) {
@@ -217,95 +232,197 @@ export class ResidentService {
     }
 
     const repo = repository();
-
     if (data.nationalId) {
       const duplicated = await repo.findOne({
         where: { nationalId: data.nationalId },
       });
-
-      if (duplicated) {
-        throw new Error("Số CCCD đã tồn tại.");
-      }
+      if (duplicated) throw new Error("Số CCCD đã tồn tại.");
     }
 
-    const residentCode = await this.generateResidentCode();
-
-    const resident = repo.create({
-      residentCode,
-      fullName: data.fullName.trim(),
-      normalizedName: normalizeName(data.fullName),
-      birthDate: data.birthDate || undefined,
-      gender: data.gender || undefined,
-      nationalId: data.nationalId || undefined,
-      nationalIdIssueDate: data.nationalIdIssueDate || undefined,
-      nationalIdIssuePlace: data.nationalIdIssuePlace || undefined,
-      placeOfOrigin: data.placeOfOrigin || undefined,
-      placeOfBirth: data.placeOfBirth || undefined,
-      permanentAddress: data.permanentAddress || undefined,
-      temporaryAddress: data.temporaryAddress || undefined,
-      ethnicity: data.ethnicity || undefined,
-      nationality: data.nationality || "Việt Nam",
-      religion: data.religion || undefined,
-      occupation: data.occupation || undefined,
-      workplace: data.workplace || undefined,
-      phone: data.phone || undefined,
-      email: data.email || undefined,
-      maritalStatus: data.maritalStatus || undefined,
-      status: data.status || "active",
-      notes: data.notes || undefined,
-    });
-
-    return repo.save(resident);
+    const runner = AppDataSource.createQueryRunner();
+    await runner.connect();
+    await runner.startTransaction();
+    try {
+      await runner.query("SELECT pg_advisory_xact_lock(hashtext('residents_resident_code'))");
+      const residentCode = await this.generateResidentCode(runner.manager);
+      const resident = runner.manager.create(Resident, {
+        residentCode,
+        fullName: data.fullName.trim(),
+        normalizedName: normalizeName(data.fullName),
+        birthDate: data.birthDate || undefined,
+        gender: data.gender || undefined,
+        nationalId: data.nationalId || undefined,
+        nationalIdIssueDate: data.nationalIdIssueDate || undefined,
+        nationalIdIssuePlace: data.nationalIdIssuePlace || undefined,
+        placeOfOrigin: data.placeOfOrigin || undefined,
+        placeOfBirth: data.placeOfBirth || undefined,
+        permanentAddress: data.permanentAddress || undefined,
+        temporaryAddress: data.temporaryAddress || undefined,
+        ethnicity: data.ethnicity || undefined,
+        nationality: data.nationality || "Việt Nam",
+        religion: data.religion || undefined,
+        occupation: data.occupation || undefined,
+        workplace: data.workplace || undefined,
+        phone: data.phone || undefined,
+        email: data.email || undefined,
+        maritalStatus: data.maritalStatus || undefined,
+        status: data.status || "active",
+        notes: data.notes || undefined,
+      });
+      const saved = await runner.manager.save(Resident, resident);
+      await recordResidentChange(runner.manager, {
+      createdBy: actorUserId,
+        residentId: saved.id,
+        changeType: "profile_created",
+        effectiveDate: todayDateOnly(),
+        newValue: {
+          residentCode: saved.residentCode,
+          fullName: saved.fullName,
+          birthDate: saved.birthDate,
+          gender: saved.gender
+        },
+        details: { source: "resident_profile" },
+        notes: "Tạo hồ sơ nhân khẩu"
+      });
+      await runner.commitTransaction();
+      return saved;
+    } catch (error) {
+      await runner.rollbackTransaction();
+      throw error;
+    } finally {
+      await runner.release();
+    }
   }
 
-  async update(id: string, data: Partial<CreateResidentDto>) {
+  async update(id: string, data: Partial<CreateResidentDto>, actorUserId?: string) {
     validatePayload(data as Record<string, unknown>);
 
-    const repo = repository();
-    const resident = await this.findById(id);
+    const runner = AppDataSource.createQueryRunner();
+    await runner.connect();
+    await runner.startTransaction();
+    try {
+      const resident = await runner.manager.findOne(Resident, {
+        where: { id, archivedAt: IsNull() },
+        lock: { mode: "pessimistic_write" }
+      });
+      if (!resident) throw new Error("Không tìm thấy hồ sơ nhân khẩu.");
 
-    if (data.nationalId) {
-      const duplicated = await repo
-        .createQueryBuilder("resident")
-        .where("resident.nationalId = :nationalId", {
-          nationalId: data.nationalId,
-        })
-        .andWhere("resident.id != :id", { id })
-        .getOne();
-
-      if (duplicated) {
-        throw new Error("Số CCCD đã tồn tại ở hồ sơ khác.");
+      if (data.status !== undefined && data.status !== resident.status) {
+        throw new Error("Trạng thái cư trú phải được cập nhật thông qua nghiệp vụ chuyển đi hoặc khai tử.");
       }
-    }
 
-    for (const field of editableFields) {
-      if (data[field] !== undefined) {
-        (resident as any)[field] = data[field];
+      if (data.nationalId) {
+        const duplicated = await runner.manager
+          .createQueryBuilder(Resident, "resident")
+          .where("resident.nationalId = :nationalId", { nationalId: data.nationalId })
+          .andWhere("resident.id != :id", { id })
+          .getOne();
+        if (duplicated) throw new Error("Số CCCD đã tồn tại ở hồ sơ khác.");
       }
-    }
 
-    if (data.fullName !== undefined) {
-      resident.normalizedName = normalizeName(data.fullName);
-    }
+      const previousValue: Record<string, unknown> = {};
+      const newValue: Record<string, unknown> = {};
+      for (const field of editableFields) {
+        if (data[field] === undefined) continue;
+        const before = (resident as any)[field] ?? null;
+        const after = (data as any)[field] === "" ? null : (data as any)[field];
+        if (before !== after) {
+          previousValue[field] = before;
+          newValue[field] = after;
+          (resident as any)[field] = after;
+        }
+      }
+      if (data.fullName !== undefined) {
+        resident.normalizedName = normalizeName(data.fullName);
+      }
 
-    return repo.save(resident);
+      const saved = await runner.manager.save(Resident, resident);
+      if (Object.keys(newValue).length > 0) {
+        const effectiveDate = todayDateOnly();
+        const member = await runner.manager.findOne(HouseholdMember, {
+          where: { residentId: id, endDate: IsNull() },
+          relations: { household: true }
+        });
+        await recordResidentChange(runner.manager, {
+      createdBy: actorUserId,
+          residentId: id,
+          changeType: "info_update",
+          effectiveDate,
+          previousValue,
+          newValue,
+          details: {
+            source: "resident_profile",
+            householdChangeRecorded: Boolean(member)
+          },
+          notes: "Cập nhật hồ sơ nhân khẩu"
+        });
+        if (member) {
+          await recordHouseholdChange(runner.manager, {
+      createdBy: actorUserId,
+            householdId: member.householdId,
+            residentId: id,
+            changeType: "info_update",
+            effectiveDate,
+            previousValue,
+            newValue,
+            details: { source: "resident_profile" },
+            notes: "Cập nhật thông tin nhân khẩu"
+          });
+        }
+      }
+
+      await runner.commitTransaction();
+      return saved;
+    } catch (error) {
+      await runner.rollbackTransaction();
+      throw error;
+    } finally {
+      await runner.release();
+    }
   }
 
-  async archive(id: string) {
-    const repo = repository();
-    const resident = await this.findById(id);
+  async archive(id: string, actorUserId?: string) {
+    const runner = AppDataSource.createQueryRunner();
+    await runner.connect();
+    await runner.startTransaction();
+    try {
+      const resident = await runner.manager.findOne(Resident, {
+        where: { id, archivedAt: IsNull() },
+        lock: { mode: "pessimistic_write" }
+      });
+      if (!resident) throw new Error("Không tìm thấy hồ sơ nhân khẩu.");
 
-    // Chỉ đánh dấu lưu trữ, không xóa hồ sơ và không tự ý
-    // thay đổi status khi chưa xác nhận CHECK constraint.
-    resident.archivedAt = new Date();
+      const activeMembership = await runner.manager.findOne(HouseholdMember, {
+        where: { residentId: id, endDate: IsNull() }
+      });
+      if (activeMembership) {
+        throw new Error("Nhân khẩu vẫn đang thuộc một hộ gia đình. Hãy kết thúc tư cách thành viên trước khi lưu trữ hồ sơ.");
+      }
 
-    return repo.save(resident);
+      resident.archivedAt = new Date();
+      const saved = await runner.manager.save(Resident, resident);
+      await recordResidentChange(runner.manager, {
+      createdBy: actorUserId,
+        residentId: id,
+        changeType: "profile_archived",
+        effectiveDate: todayDateOnly(),
+        previousValue: { archivedAt: null },
+        newValue: { archivedAt: resident.archivedAt.toISOString() },
+        details: { source: "resident_profile" },
+        notes: "Lưu trữ hồ sơ nhân khẩu"
+      });
+      await runner.commitTransaction();
+      return saved;
+    } catch (error) {
+      await runner.rollbackTransaction();
+      throw error;
+    } finally {
+      await runner.release();
+    }
   }
 
-  private async generateResidentCode(): Promise<string> {
-    const repo = repository();
-
-    const result = await repo
+  private async generateResidentCode(manager: EntityManager = AppDataSource.manager): Promise<string> {
+    const result = await manager.getRepository(Resident)
       .createQueryBuilder("resident")
       .select("MAX(CAST(SUBSTRING(resident.residentCode FROM 3) AS INTEGER))", "max")
       .where("resident.residentCode LIKE 'ND%'")

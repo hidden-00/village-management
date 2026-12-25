@@ -1,12 +1,22 @@
 
-@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap');
-
 :root {
-  font-family: 'Be Vietnam Pro', Arial, sans-serif;
-  color: #1e293b;
-  background: #f4f7fb;
+  font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+  color: #263746;
+  background: #eef1f4;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
+
+  --primary: #1f5f95;
+  --primary-dark: #174b77;
+  --text: #263746;
+  --muted: #687987;
+  --border: #cfd7df;
+  --surface: #ffffff;
+  --surface-muted: #f4f6f8;
+  --sidebar: #20394f;
+  --sidebar-text: #dce5ed;
+  --radius-sm: 3px;
+  --radius-md: 5px;
 }
 
 * {
@@ -17,6 +27,7 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
+  background: #eef1f4;
 }
 
 button, input {
@@ -25,6 +36,14 @@ button, input {
 
 button {
   cursor: pointer;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #4387bc;
+  outline-offset: 2px;
 }
 
 #root {

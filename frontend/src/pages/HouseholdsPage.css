@@ -594,3 +594,289 @@
     grid-column: auto;
   }
 }
+
+/* Compact desktop-office styling */
+.households-page {
+  color: #263746;
+}
+
+.households-header h1 {
+  color: #20394f;
+  font-size: 23px;
+}
+
+.households-header p {
+  font-size: 12px;
+}
+
+.household-primary-btn {
+  border-radius: 3px;
+  padding: 9px 14px;
+  background: #286b9c;
+  font-size: 12px;
+}
+
+.household-primary-btn:hover {
+  background: #1d547e;
+}
+
+.household-summary {
+  gap: 12px;
+  margin-bottom: 15px;
+}
+
+.household-summary-card,
+.household-table-container,
+.household-members-table {
+  border-color: #cfd7df;
+  border-radius: 4px;
+  box-shadow: 0 1px 2px #20394f0a;
+}
+
+.household-summary-card {
+  border-top: 2px solid #7fa8c6;
+  padding: 15px 17px;
+}
+
+.household-summary-card span {
+  color: #5f7180;
+  font-size: 12px;
+  margin-bottom: 7px;
+}
+
+.household-summary-card strong {
+  color: #20394f;
+  font-size: 23px;
+}
+
+.household-toolbar {
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.household-toolbar input,
+.household-toolbar select,
+.household-modal input,
+.household-modal select,
+.household-modal textarea {
+  border-color: #c5cfd8;
+  border-radius: 3px;
+  padding: 8px 10px;
+  font-size: 12px;
+}
+
+.household-toolbar input:focus,
+.household-toolbar select:focus,
+.household-modal input:focus,
+.household-modal select:focus,
+.household-modal textarea:focus {
+  border-color: #397ca9;
+  box-shadow: 0 0 0 2px #397ca91a;
+}
+
+.household-refresh-btn,
+.household-pagination button,
+.household-cancel-btn {
+  border-color: #c5cfd8;
+  border-radius: 3px;
+  color: #405565;
+  font-size: 12px;
+}
+
+.household-table {
+  min-width: 900px;
+}
+
+.household-table th {
+  background: #eaf0f4;
+  color: #405565;
+  font-size: 11px;
+  padding: 11px 13px;
+  border-bottom: 1px solid #cfd7df;
+}
+
+.household-table td {
+  padding: 11px 13px;
+  border-color: #e6eaee;
+  color: #40515e;
+  font-size: 12px;
+}
+
+.household-table tbody tr:nth-child(even) {
+  background: #fafbfc;
+}
+
+.household-table tbody tr:hover {
+  background: #edf5fa;
+}
+
+.household-code,
+.household-actions button {
+  color: #1f5f95;
+}
+
+.household-member-count {
+  border-radius: 3px;
+  background: #e7f0f7;
+  color: #1f5f95;
+  font-size: 11px;
+}
+
+.household-status,
+.household-head-label {
+  border-radius: 3px;
+  font-size: 11px;
+}
+
+.household-actions button {
+  border-radius: 3px;
+  padding: 6px 8px;
+  background: #eaf1f6;
+  font-size: 11px;
+}
+
+.household-actions button:hover {
+  background: #dceaf3;
+}
+
+.household-pagination {
+  font-size: 12px;
+}
+
+.household-modal-overlay {
+  background: rgb(20 37 52 / 55%);
+}
+
+.household-modal {
+  border: 1px solid #cbd4dc;
+  border-radius: 5px;
+  padding: 21px;
+  box-shadow: 0 12px 35px #0f172a30;
+}
+
+.household-modal-header {
+  padding-bottom: 13px;
+  border-bottom: 1px solid #e1e6eb;
+  margin-bottom: 16px;
+}
+
+.household-modal-header h2 {
+  color: #20394f;
+  font-size: 17px;
+}
+
+.household-modal > label {
+  color: #40515e;
+  font-size: 12px;
+}
+
+.household-detail-info {
+  border: 1px solid #dce3e9;
+  border-radius: 3px;
+  background: #f4f6f8;
+}
+
+.household-detail-info span,
+.resident-selected-info span {
+  color: #687987;
+}
+
+.household-detail-info strong,
+.resident-selected-info strong {
+  color: #263746;
+}
+
+.resident-search-results {
+  border-color: #cfd7df;
+  border-radius: 3px;
+}
+
+.resident-search-item {
+  border-color: #e6eaee;
+}
+
+.resident-search-item:hover {
+  background: #edf5fa;
+}
+
+.resident-selected-card {
+  border-color: #b7cddd;
+  border-radius: 3px;
+  background: #f3f8fb;
+}
+
+.household-error,
+.alert-error {
+  border-radius: 3px;
+}
+
+.household-secondary-btn {
+  padding: 10px 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  background: #fff;
+  color: #334155;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.household-secondary-btn:hover {
+  background: #f8fafc;
+}
+
+.household-form-hint {
+  display: block;
+  margin: 0 0 12px;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.household-member-header .household-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 575px) {
+  .household-member-header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .household-member-header .household-actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .household-member-header .household-actions button {
+    flex: 1 1 140px;
+  }
+}
+
+
+.household-member-header .household-actions > .household-primary-btn {
+  background: #2563eb;
+  color: #fff;
+  border: 1px solid #2563eb;
+}
+
+.household-member-header .household-actions > .household-primary-btn:hover {
+  background: #1d4ed8;
+}
+
+.household-member-header .household-actions > .household-secondary-btn {
+  background: #fff;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+}
+
+
+.household-operation-modal .household-modal-actions {
+  position: sticky;
+  bottom: 0;
+  padding: 12px 0 2px;
+  background: #fff;
+  border-top: 1px solid #e2e8f0;
+}

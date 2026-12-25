@@ -1,31 +1,53 @@
 
-import { Router } from "express";
+import { Request, Router } from "express";
 import { residentController } from "./resident.controller";
+import { authorize } from "../../middlewares/authorize";
 
 const router = Router();
 
-router.get("/stats", (req, res) =>
-  residentController.getStats(req, res),
+// Thống kê nhân khẩu
+router.get(
+  "/stats",
+  authorize("residents.view"),
+  (req, res) => residentController.getStats(req, res),
 );
 
-router.get("/", (req, res) =>
-  residentController.findAll(req, res),
+// Xem danh sách nhân khẩu
+router.get(
+  "/",
+  authorize("residents.view"),
+  (req, res) => residentController.findAll(req, res),
 );
 
-router.get("/:id", (req, res) =>
-  residentController.findById(req, res),
+// Xem chi tiết nhân khẩu
+router.get(
+  "/:id",
+  authorize("residents.view"),
+  (req: Request<{ id: string }>, res) =>
+    residentController.findById(req, res),
 );
 
-router.post("/", (req, res) =>
-  residentController.create(req, res),
+// Thêm nhân khẩu
+router.post(
+  "/",
+  authorize("residents.create"),
+  (req, res) => residentController.create(req, res),
 );
 
-router.patch("/:id", (req, res) =>
-  residentController.update(req, res),
+// Cập nhật nhân khẩu
+router.patch(
+  "/:id",
+  authorize("residents.update"),
+  (req: Request<{ id: string }>, res) =>
+    residentController.update(req, res),
 );
 
-router.patch("/:id/archive", (req, res) =>
-  residentController.archive(req, res),
+// Lưu trữ nhân khẩu
+router.patch(
+  "/:id/archive",
+  authorize("residents.archive"),
+  (req: Request<{ id: string }>, res) =>
+    residentController.archive(req, res),
 );
 
 export default router;

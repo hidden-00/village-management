@@ -60,7 +60,7 @@ export class ResidentController {
 
   async create(req: Request, res: Response) {
     try {
-      const data = await residentService.create(req.body);
+      const data = await residentService.create(req.body, req.auth?.userId);
 
       return res.status(201).json({
         success: true,
@@ -77,6 +77,7 @@ export class ResidentController {
       const data = await residentService.update(
         getResidentId(req),
         req.body,
+        req.auth?.userId
       );
 
       return res.json({
@@ -91,7 +92,7 @@ export class ResidentController {
 
   async archive(req: Request, res: Response) {
     try {
-      const data = await residentService.archive(getResidentId(req));
+      const data = await residentService.archive(getResidentId(req), req.auth?.userId);
 
       return res.json({
         success: true,
