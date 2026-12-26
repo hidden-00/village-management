@@ -8,6 +8,7 @@ import HouseholdsPage from "../../pages/HouseholdsPage";
 import ChangesPage from "../../pages/ChangesPage";
 import SettingsPage from "../../pages/SettingsPage";
 import AccountPage from "../../pages/AccountPage";
+import ReportsPage from "../../pages/reports/ReportsPage";
 
 interface Props {
   user: AuthUser;
@@ -68,6 +69,7 @@ export default function AppLayout({ user, onLogout }: Props) {
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
         canAccessSettings={user.roles.includes("ADMIN") || user.permissions.some(p => ["users.view", "users.create", "users.update", "users.lock", "roles.view"].includes(p))}
+        canAccessReports={user.roles.includes("ADMIN") || user.permissions.includes("reports.view")}
       />
 
       <main className="main-area">
@@ -81,26 +83,28 @@ export default function AppLayout({ user, onLogout }: Props) {
           {active === "account" ? (
             <AccountPage user={user} />
           ) : active === "dashboard" ? (
-            <DashboardPage user={user} />
-          ) : active === "residents" ? (
-            <ResidentsPage />
-          ) : active === "households" ? (
-            <HouseholdsPage />
-          ) :
-            active === "changes" ? (
-              <ChangesPage />
-             ) : active === "settings" ? (
-              <SettingsPage userId={user.id} permissions={user.permissions} roles={user.roles} />
-            ) : (
-              <div className="content-card placeholder-page">
-                <h2>
-                  {active === "changes" && "Biến động dân cư"}
-                  {active === "reports" && "Báo cáo thống kê"}
-                  {active === "settings" && "Cài đặt hệ thống"}
-                </h2>
-                <p>Module đang trong quá trình phát triển.</p>
-              </div>
-            )}
+              <DashboardPage user={user} />
+            ) : active === "residents" ? (
+              <ResidentsPage />
+            ) : active === "households" ? (
+              <HouseholdsPage />
+            ) :
+              active === "changes" ? (
+                <ChangesPage />
+              ) : active === "reports" ? (
+                <ReportsPage canManageClassifications={user.roles.includes("ADMIN") || user.permissions.includes("households.update")} />
+              ) : active === "settings" ? (
+                <SettingsPage userId={user.id} permissions={user.permissions} roles={user.roles} />
+              ) : (
+                <div className="content-card placeholder-page">
+                  <h2>
+                    {active === "changes" && "Biến động dân cư"}
+                    {active === "reports" && "Báo cáo thống kê"}
+                    {active === "settings" && "Cài đặt hệ thống"}
+                  </h2>
+                  <p>Module đang trong quá trình phát triển.</p>
+                </div>
+              )}
         </div>
       </main>
     </div>

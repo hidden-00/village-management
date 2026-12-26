@@ -17,6 +17,7 @@ interface Props {
   isOpen: boolean;
   onClose: () => void;
   canAccessSettings: boolean;
+  canAccessReports: boolean;
 }
 
 const menus = [
@@ -32,7 +33,8 @@ export default function Sidebar({
   onChange,
   isOpen,
   onClose,
-  canAccessSettings
+  canAccessSettings,
+  canAccessReports
 }: Props) {
   function selectMenu(id: string) {
     onChange(id);
@@ -72,7 +74,7 @@ export default function Sidebar({
         <div className="sidebar-label">MENU CHÍNH</div>
 
         <nav>
-          {menus.map(item => {
+          {menus.filter(item => item.id !== "reports" || canAccessReports).map(item => {
             const Icon = item.icon;
 
             return (
@@ -99,7 +101,7 @@ export default function Sidebar({
             <UserRound size={19} />
             <span>Tài khoản của tôi</span>
           </button>
-
+          
           <div className="sidebar-label">HỆ THỐNG</div>
 
           {canAccessSettings && <button
