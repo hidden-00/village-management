@@ -1,6 +1,7 @@
 
 import { Request, Response } from "express";
 import { residentService } from "./resident.service";
+import { exportResidentsExcel } from "./resident-export";
 
 function getResidentId(req: Request): string {
   const id = req.params.id;
@@ -13,6 +14,17 @@ function getResidentId(req: Request): string {
 }
 
 export class ResidentController {
+  async exportExcel(_req: Request, res: Response) {
+    try {
+      const buffer = await exportResidentsExcel();
+      res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+      res.setHeader("Content-Disposition", "attachment; filename*=UTF-8\'\'danh-sach-dan-cu.xlsx");
+      return res.send(buffer);
+    } catch (error) {
+      return this.handleError(res, error);
+    }
+  }
+
   async findAll(req: Request, res: Response) {
     try {
       const result = await residentService.findAll({
@@ -119,7 +131,7 @@ export class ResidentController {
   }
 
 
-  async restore(req: Request, res: Response) {
+   async restore(req: Request, res: Response) {
     try {
       const data = await residentService.restore(
         getResidentId(req),
@@ -136,7 +148,7 @@ export class ResidentController {
       return this.handleError(res, error);
     }
   }
-
+  
   private handleError(res: Response, error: unknown) {
     const message =
       error instanceof Error ? error.message : "Đã xảy ra lỗi.";

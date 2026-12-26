@@ -12,6 +12,7 @@ import {
     UserRound,
     X,
     Filter,
+    Download,
 } from "lucide-react";
 
 import type {
@@ -37,6 +38,7 @@ import {
     getResidents,
     getResidentHouseholdHistory,
     updateResident,
+    exportResidentsExcel,
 } from "../services/resident.service";
 
 import "./ResidentsPage.css";
@@ -96,6 +98,7 @@ function calculateAge(value?: string | null) {
 }
 
 export default function ResidentsPage() {
+    const [exporting, setExporting] = useState(false);
     const [residents, setResidents] = useState<Resident[]>([]);
     const [keyword, setKeyword] = useState("");
     const [genderFilter, setGenderFilter] = useState("all");
@@ -300,6 +303,17 @@ export default function ResidentsPage() {
         }
     };
 
+    const handleExportExcel = async () => {
+        try {
+            setExporting(true);
+            await exportResidentsExcel();
+        } catch (err) {
+            setError(getErrorMessage(err, "Không thể xuất danh sách dân cư ra Excel."));
+        } finally {
+            setExporting(false);
+        }
+    };
+
     return (
         <div className="resident-page">
             <div className="resident-page-heading">
@@ -308,10 +322,15 @@ export default function ResidentsPage() {
                     <p>Quản lý hồ sơ và thông tin nhân khẩu trong thôn.</p>
                 </div>
 
-                <button className="resident-primary-btn" onClick={openCreate}>
-                    <Plus size={18} />
-                    Thêm nhân khẩu
-                </button>
+                <div className="resident-heading-actions">
+                    <button className="resident-secondary-btn" onClick={handleExportExcel} disabled={exporting}>
+                        <Download size={17} /> {exporting ? "Đang xuất..." : "Xuất Excel"}
+                    </button>
+                    <button className="resident-primary-btn" onClick={openCreate}>
+                        <Plus size={18} />
+                        Thêm nhân khẩu
+                    </button>
+                </div>
             </div>
 
             <div className="resident-stats">

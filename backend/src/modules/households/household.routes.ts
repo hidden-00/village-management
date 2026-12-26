@@ -6,6 +6,11 @@ import { authorize } from "../../middlewares/authorize";
 const router = Router();
 const controller = new HouseholdController();
 
+// Xuất danh sách hộ dân ra Excel theo nhóm hộ và thành viên
+router.get("/export/excel", authorize("households.view"), (req, res) =>
+  controller.exportExcel(req, res)
+);
+
 // Xem danh sách hộ gia đình
 router.get(
   "/",

@@ -902,3 +902,16 @@
   }
 }
 
+
+.household-header-actions { display: flex; align-items: center; gap: 10px; }
+.household-export-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 40px; padding: 0 15px; border: 1px solid #d5e0ea; border-radius: 8px;
+  background: #fff; color: #286b9c; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.household-export-btn:hover { background: #f1f7fb; }
+.household-export-btn:disabled { opacity: .65; cursor: wait; }
+@media (max-width: 640px) {
+  .household-header-actions { width: 100%; }
+  .household-header-actions > button { flex: 1; }
+}

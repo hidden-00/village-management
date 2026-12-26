@@ -16,10 +16,12 @@ import {
   registerBirth,
   splitHousehold,
   mergeHousehold,
+  exportHouseholdsExcel,
   type ResidentLookupItem
 } from "../services/household.service";
 
 import "./HouseholdsPage.css";
+import { Download } from "lucide-react";
 
 function todayInputDate(): string {
   const now = new Date();
@@ -69,6 +71,7 @@ const emptyForm: HouseholdPayload = {
 };
 
 export default function HouseholdsPage() {
+  const [exporting, setExporting] = useState(false);
   const [households, setHouseholds] = useState<Household[]>([]);
   const [selected, setSelected] = useState<Household | null>(null);
 
@@ -592,6 +595,17 @@ export default function HouseholdsPage() {
     }
   }
 
+  async function handleExportExcel() {
+    try {
+      setExporting(true);
+      await exportHouseholdsExcel();
+    } catch (err: any) {
+      setPageError(err.response?.data?.message || "Không thể xuất danh sách hộ dân ra Excel.");
+    } finally {
+      setExporting(false);
+    }
+  }
+
   function updateForm<K extends keyof HouseholdPayload>(
     key: K,
     value: HouseholdPayload[K]
@@ -610,12 +624,17 @@ export default function HouseholdsPage() {
           <p>Quản lý thông tin hộ và các thành viên trong hộ.</p>
         </div>
 
-        <button
-          className="household-primary-btn"
-          onClick={openCreateForm}
-        >
-          <span>＋</span> Thêm hộ gia đình
-        </button>
+        <div className="household-header-actions">
+          <button className="household-export-btn" onClick={handleExportExcel} disabled={exporting}>
+            <Download size={17} /> {exporting ? "Đang xuất..." : "Xuất Excel"}
+          </button>
+          <button
+            className="household-primary-btn"
+            onClick={openCreateForm}
+          >
+            <span>＋</span> Thêm hộ gia đình
+          </button>
+        </div>
       </div>
 
       {pageError && (

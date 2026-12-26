@@ -11,6 +11,7 @@ type HouseholdMemberParams = {
 };
 
 import { HouseholdService } from "./household.service";
+import { exportHouseholdsExcel } from "../residents/resident-export";
 
 const service = new HouseholdService();
 
@@ -24,6 +25,17 @@ function handleError(res: Response, error: unknown) {
 }
 
 export class HouseholdController {
+  async exportExcel(_req: Request, res: Response) {
+    try {
+      const buffer = await exportHouseholdsExcel();
+      res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+      res.setHeader("Content-Disposition", "attachment; filename*=UTF-8\'\'danh-sach-ho-dan.xlsx");
+      return res.send(buffer);
+    } catch (error) {
+      return handleError(res, error);
+    }
+  }
+
   async getAll(req: Request, res: Response) {
     try {
       const result = await service.getAll({

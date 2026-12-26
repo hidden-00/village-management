@@ -5,6 +5,11 @@ import { authorize } from "../../middlewares/authorize";
 
 const router = Router();
 
+// Xuất danh sách nhân khẩu ra Excel
+router.get("/export/excel", authorize("residents.view"), (req, res) =>
+  residentController.exportExcel(req, res)
+);
+
 // Thống kê nhân khẩu
 router.get(
   "/stats",

@@ -887,3 +887,12 @@
 .resident-household-empty { margin:0; padding:12px; border-radius:7px; background:#f8fafc; color:#64748b; font-size:12px; }
 .resident-household-warning { padding:11px 12px; border:1px solid #f5d08a; border-radius:7px; background:#fff8e8; color:#92400e; font-size:12px; }
 @media(max-width:767px){.resident-household-grid{grid-template-columns:1fr}.resident-current-household-title{align-items:flex-start;flex-direction:column}}
+.resident-heading-actions,
+.household-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.resident-secondary-btn:disabled,
+.household-export-btn:disabled { opacity: .65; cursor: wait; }
