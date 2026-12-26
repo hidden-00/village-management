@@ -89,7 +89,7 @@ export class Resident {
   updatedAt!: Date;
 
   @Column({ name: "archived_at", type: "timestamptz", nullable: true })
-  archivedAt?: Date;
+  archivedAt?: Date | null;
 
   @OneToMany(() => HouseholdMember, member => member.resident)
   householdMemberships!: HouseholdMember[];

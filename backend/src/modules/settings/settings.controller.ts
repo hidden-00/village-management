@@ -6,6 +6,7 @@ import { User } from "../auth/entities/user.entity";
 import { Role } from "../auth/entities/role.entity";
 import { Permission } from "../auth/entities/permission.entity";
 import { RefreshToken } from "../auth/entities/refresh-token.entity";
+import { LoginSession } from "../auth/entities/login-session.entity";
 
 const message = (error: unknown) => error instanceof Error ? error.message : "Đã xảy ra lỗi";
 const status = (error: unknown) => typeof error === "object" && error !== null && "status" in error && typeof error.status === "number" ? error.status : 500;
@@ -63,7 +64,11 @@ export class SettingsController {
       if(phone!==undefined) user.phone=typeof phone==="string"&&phone.trim()?phone.trim():null;
       if(password!==undefined) { if(typeof password!=="string"||password.length<8) return res.status(400).json({success:false,message:"Mật khẩu phải có ít nhất 8 ký tự"}); user.passwordHash=await bcrypt.hash(password,12); user.mustChangePassword=true; }
       await repo.save(user);
-      if(password) await AppDataSource.getRepository(RefreshToken).createQueryBuilder().update(RefreshToken).set({revokedAt:new Date()}).where("user_id = :id AND revoked_at IS NULL",{id}).execute();
+      if(password) {
+        const now=new Date();
+        await AppDataSource.getRepository(RefreshToken).createQueryBuilder().update(RefreshToken).set({revokedAt:now}).where("user_id = :id AND revoked_at IS NULL",{id}).execute();
+        await AppDataSource.getRepository(LoginSession).createQueryBuilder().update(LoginSession).set({status:"revoked",revokedAt:now,revokeReason:"Mật khẩu tài khoản đã được thay đổi"}).where("user_id = :id AND status IN ('pending','approved','active')",{id}).execute();
+      }
       const updated=await repo.findOne({where:{id},relations:{roles:true}});
       return res.json({success:true,message:"Cập nhật tài khoản thành công",data:updated?safe(updated):null});
     } catch(e) { return res.status(status(e)).json({success:false,message:message(e)}); }
@@ -84,7 +89,11 @@ export class SettingsController {
         }
       }
       user.status=nextStatus; await repo.save(user);
-      if(nextStatus!=="active") await AppDataSource.getRepository(RefreshToken).createQueryBuilder().update(RefreshToken).set({revokedAt:new Date()}).where("user_id = :id AND revoked_at IS NULL",{id}).execute();
+      if(nextStatus!=="active") {
+        const now=new Date();
+        await AppDataSource.getRepository(RefreshToken).createQueryBuilder().update(RefreshToken).set({revokedAt:now}).where("user_id = :id AND revoked_at IS NULL",{id}).execute();
+        await AppDataSource.getRepository(LoginSession).createQueryBuilder().update(LoginSession).set({status:"revoked",revokedAt:now,revokeReason:"Tài khoản bị khóa hoặc vô hiệu hóa"}).where("user_id = :id AND status IN ('pending','approved','active')",{id}).execute();
+      }
       return res.json({success:true,message:"Cập nhật trạng thái tài khoản thành công"});
     } catch(e) { return res.status(status(e)).json({success:false,message:message(e)}); }
   }
@@ -109,7 +118,9 @@ export class SettingsController {
         if(user.status==="active"&&activeAdmins<=1) return res.status(400).json({success:false,message:"Không thể gỡ vai trò Quản trị viên cuối cùng đang hoạt động"});
       }
       user.roles=roles; await userRepo.save(user);
-      await AppDataSource.getRepository(RefreshToken).createQueryBuilder().update(RefreshToken).set({revokedAt:new Date()}).where("user_id = :id AND revoked_at IS NULL",{id}).execute();
+      const now=new Date();
+      await AppDataSource.getRepository(RefreshToken).createQueryBuilder().update(RefreshToken).set({revokedAt:now}).where("user_id = :id AND revoked_at IS NULL",{id}).execute();
+      await AppDataSource.getRepository(LoginSession).createQueryBuilder().update(LoginSession).set({status:"revoked",revokedAt:now,revokeReason:"Vai trò tài khoản đã thay đổi"}).where("user_id = :id AND status IN ('pending','approved','active')",{id}).execute();
       const updated=await userRepo.findOne({where:{id},relations:{roles:true}});
       return res.json({success:true,message:"Cập nhật vai trò thành công. Người dùng cần đăng nhập lại.",data:updated?safe(updated):null});
     } catch(e) { return res.status(status(e)).json({success:false,message:message(e)}); }

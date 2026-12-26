@@ -11,6 +11,7 @@ export interface ResidentQuery {
   search?: string;
   gender?: string;
   status?: string;
+  archived?: boolean;
 }
 
 export interface CreateResidentDto {
@@ -138,9 +139,15 @@ export class ResidentService {
     const page = Math.max(1, Number(query.page) || 1);
     const limit = Math.min(100, Math.max(1, Number(query.limit) || 10));
 
-    const qb = repository()
-      .createQueryBuilder("resident")
-      .where("resident.archivedAt IS NULL");
+    const qb = repository().createQueryBuilder("resident");
+
+    // Mặc định chỉ hiển thị hồ sơ chưa lưu trữ.
+    // Khi chọn bộ lọc "Đã lưu trữ", chỉ lấy hồ sơ có archivedAt.
+    if (query.archived === true) {
+      qb.where("resident.archivedAt IS NOT NULL");
+    } else {
+      qb.where("resident.archivedAt IS NULL");
+    }
 
     if (query.search?.trim()) {
       const keyword = `%${query.search.trim()}%`;
@@ -212,9 +219,59 @@ export class ResidentService {
     };
   }
 
+  /** Tra cứu hộ hiện tại và toàn bộ lịch sử hộ của một nhân khẩu. */
+  async getHouseholdHistory(residentId: string) {
+    const resident = await repository().findOne({ where: { id: residentId } });
+    if (!resident) throw new Error("Không tìm thấy hồ sơ nhân khẩu.");
+
+    const memberships = await AppDataSource.getRepository(HouseholdMember)
+      .createQueryBuilder("membership")
+      .leftJoinAndSelect("membership.household", "household")
+      .where("membership.residentId = :residentId", { residentId })
+      .orderBy("membership.startDate", "DESC")
+      .addOrderBy("membership.createdAt", "DESC")
+      .getMany();
+
+    const mapped = memberships.map((membership) => {
+      const household = membership.household;
+      const isCurrent = !membership.endDate &&
+        !!household && !household.archivedAt && household.status === "active";
+      return {
+        membershipId: membership.id,
+        householdId: membership.householdId,
+        householdCode: household?.householdCode ?? "Không xác định",
+        address: household?.address ?? "",
+        hamlet: household?.hamlet ?? null,
+        householdStatus: household?.status ?? "unknown",
+        relationship: membership.relationship,
+        isHead: membership.isHead,
+        startDate: membership.startDate,
+        endDate: membership.endDate ?? null,
+        isCurrent,
+      };
+    });
+
+    const currentMemberships = mapped.filter((item) => item.isCurrent);
+
+    return {
+      resident: {
+        id: resident.id,
+        residentCode: resident.residentCode,
+        fullName: resident.fullName,
+        archivedAt: resident.archivedAt ?? null,
+        status: resident.status,
+      },
+      currentHousehold: currentMemberships.length === 1 ? currentMemberships[0] : null,
+      currentHouseholds: currentMemberships,
+      hasMultipleCurrentHouseholds: currentMemberships.length > 1,
+      history: mapped,
+    };
+  }
+
   async findById(id: string) {
+    // Cho phép mở chi tiết cả hồ sơ đã lưu trữ (chỉ đọc ở giao diện).
     const resident = await repository().findOne({
-      where: { id, archivedAt: IsNull() },
+      where: { id },
     });
 
     if (!resident) {
@@ -236,7 +293,16 @@ export class ResidentService {
       const duplicated = await repo.findOne({
         where: { nationalId: data.nationalId },
       });
-      if (duplicated) throw new Error("Số CCCD đã tồn tại.");
+      if (duplicated) {
+        if (duplicated.archivedAt) {
+          throw new Error(
+            `CCCD này đã thuộc hồ sơ lưu trữ ${duplicated.residentCode} - ${duplicated.fullName}. Hãy khôi phục hồ sơ cũ, không tạo nhân khẩu mới.`,
+          );
+        }
+        throw new Error(
+          `CCCD này đã được sử dụng bởi hồ sơ ${duplicated.residentCode} - ${duplicated.fullName}.`,
+        );
+      }
     }
 
     const runner = AppDataSource.createQueryRunner();
@@ -381,35 +447,93 @@ export class ResidentService {
     }
   }
 
-  async archive(id: string, actorUserId?: string) {
+  async archive(id: string, actorUserId?: string, reason?: string) {
     const runner = AppDataSource.createQueryRunner();
     await runner.connect();
     await runner.startTransaction();
     try {
       const resident = await runner.manager.findOne(Resident, {
         where: { id, archivedAt: IsNull() },
-        lock: { mode: "pessimistic_write" }
+        lock: { mode: "pessimistic_write" },
       });
-      if (!resident) throw new Error("Không tìm thấy hồ sơ nhân khẩu.");
+      if (!resident) throw new Error("Không tìm thấy hồ sơ nhân khẩu hoặc hồ sơ đã được lưu trữ.");
 
       const activeMembership = await runner.manager.findOne(HouseholdMember, {
-        where: { residentId: id, endDate: IsNull() }
+        where: { residentId: id, endDate: IsNull() },
       });
       if (activeMembership) {
         throw new Error("Nhân khẩu vẫn đang thuộc một hộ gia đình. Hãy kết thúc tư cách thành viên trước khi lưu trữ hồ sơ.");
       }
 
-      resident.archivedAt = new Date();
+      const archivedAt = new Date();
+      resident.archivedAt = archivedAt;
       const saved = await runner.manager.save(Resident, resident);
       await recordResidentChange(runner.manager, {
-      createdBy: actorUserId,
+        createdBy: actorUserId,
         residentId: id,
         changeType: "profile_archived",
         effectiveDate: todayDateOnly(),
         previousValue: { archivedAt: null },
-        newValue: { archivedAt: resident.archivedAt.toISOString() },
-        details: { source: "resident_profile" },
-        notes: "Lưu trữ hồ sơ nhân khẩu"
+        newValue: { archivedAt: archivedAt.toISOString() },
+        details: { source: "resident_profile", reason: reason?.trim() || null },
+        notes: reason?.trim() || "Lưu trữ hồ sơ nhân khẩu",
+      });
+      await runner.commitTransaction();
+      return saved;
+    } catch (error) {
+      await runner.rollbackTransaction();
+      throw error;
+    } finally {
+      await runner.release();
+    }
+  }
+
+  async restore(id: string, actorUserId?: string, reason?: string) {
+    const runner = AppDataSource.createQueryRunner();
+    await runner.connect();
+    await runner.startTransaction();
+    try {
+      const resident = await runner.manager.findOne(Resident, {
+        where: { id },
+        lock: { mode: "pessimistic_write" },
+      });
+      if (!resident) throw new Error("Không tìm thấy hồ sơ nhân khẩu.");
+      if (!resident.archivedAt) throw new Error("Hồ sơ này hiện không ở trạng thái lưu trữ.");
+
+      // CCCD của hồ sơ lưu trữ vẫn được giữ độc quyền. Kiểm tra lại để
+      // phát hiện dữ liệu cũ bị trùng trước khi mở hồ sơ.
+      if (resident.nationalId) {
+        const duplicate = await runner.manager
+          .createQueryBuilder(Resident, "resident")
+          .where("resident.nationalId = :nationalId", { nationalId: resident.nationalId })
+          .andWhere("resident.id <> :id", { id })
+          .getOne();
+        if (duplicate) {
+          throw new Error(
+            `Không thể khôi phục vì CCCD đang được gắn với hồ sơ ${duplicate.residentCode} - ${duplicate.fullName}. Cần đối chiếu dữ liệu trước.`,
+          );
+        }
+      }
+
+      const activeMembership = await runner.manager.findOne(HouseholdMember, {
+        where: { residentId: id, endDate: IsNull() },
+      });
+      if (activeMembership) {
+        throw new Error("Hồ sơ đang có tư cách thành viên hộ gia đình còn hiệu lực. Cần kiểm tra dữ liệu hộ trước khi khôi phục.");
+      }
+
+      const previousArchivedAt = resident.archivedAt;
+      resident.archivedAt = null;
+      const saved = await runner.manager.save(Resident, resident);
+      await recordResidentChange(runner.manager, {
+        createdBy: actorUserId,
+        residentId: id,
+        changeType: "profile_restored",
+        effectiveDate: todayDateOnly(),
+        previousValue: { archivedAt: previousArchivedAt.toISOString() },
+        newValue: { archivedAt: null },
+        details: { source: "resident_profile", reason: reason?.trim() || null },
+        notes: reason?.trim() || "Khôi phục hồ sơ nhân khẩu",
       });
       await runner.commitTransaction();
       return saved;

@@ -1,8 +1,8 @@
-
 import { Request } from "express";
 
 export interface AuthContext {
   userId: string;
+  sessionId: string;
   username: string;
   roles: string[];
   permissions: string[];
@@ -11,26 +11,13 @@ export interface AuthContext {
 
 declare global {
   namespace Express {
-    interface Request {
-      auth?: AuthContext;
-    }
+    interface Request { auth?: AuthContext; }
   }
 }
 
-export interface LoginInput {
-  username: string;
-  password: string;
-}
-
+export interface LoginInput { username: string; password: string; }
 export interface SafeUser {
-  id: string;
-  username: string;
-  fullName: string;
-  roles: string[];
-  permissions: string[];
-  mustChangePassword: boolean;
+  id: string; username: string; fullName: string; roles: string[];
+  permissions: string[]; mustChangePassword: boolean;
 }
-
-export type AuthenticatedRequest = Request & {
-  auth: AuthContext;
-}
+export type AuthenticatedRequest = Request & { auth: AuthContext };

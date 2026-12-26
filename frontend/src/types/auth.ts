@@ -1,4 +1,3 @@
-
 export interface AuthUser {
   id: string;
   username: string;
@@ -11,8 +10,12 @@ export interface AuthUser {
 export interface AuthResponse {
   success: boolean;
   message: string;
-  data: {
-    accessToken: string;
-    user: AuthUser;
-  };
+  status?: "authenticated" | "pending";
+  data: { accessToken: string; user: AuthUser };
+}
+
+export interface PendingLoginResponse {
+  success: boolean;
+  status: "pending" | "denied";
+  data?: { pollToken?: string; sessionId?: string };
 }

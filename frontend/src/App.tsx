@@ -8,6 +8,7 @@ import {
 } from "./services/auth.service";
 import type { AuthUser } from "./types/auth";
 import ForcePasswordPage from "./pages/ForcePasswordPage";
+import api from "./services/api";
 
 export default function App() {
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -18,6 +19,35 @@ export default function App() {
       .then(setUser)
       .catch(() => setUser(null))
       .finally(() => setLoading(false));
+  }, []);
+
+  // Kiểm tra phiên định kỳ để tab đang mở tự đăng xuất sau khi bị thu hồi.
+  useEffect(() => {
+    if (!user) return;
+    const timer = window.setInterval(() => {
+      api.get("/auth/me").catch(() => {
+        // Axios interceptor sẽ xử lý refresh hoặc phát sự kiện hết phiên.
+      });
+    }, 30000);
+    return () => window.clearInterval(timer);
+  }, [user?.id]);
+
+  useEffect(() => {
+    function handleSessionExpired() {
+      setUser(null);
+    }
+
+    window.addEventListener(
+      "auth:session-expired",
+      handleSessionExpired
+    );
+
+    return () => {
+      window.removeEventListener(
+        "auth:session-expired",
+        handleSessionExpired
+      );
+    };
   }, []);
 
   async function handleLogout() {

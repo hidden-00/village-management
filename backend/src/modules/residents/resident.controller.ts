@@ -21,6 +21,7 @@ export class ResidentController {
         search: String(req.query.search || ""),
         gender: req.query.gender ? String(req.query.gender) : undefined,
         status: req.query.status ? String(req.query.status) : undefined,
+        archived: String(req.query.archived || "false") === "true",
       });
 
       return res.json({
@@ -40,6 +41,15 @@ export class ResidentController {
         success: true,
         data,
       });
+    } catch (error) {
+      return this.handleError(res, error);
+    }
+  }
+
+  async getHouseholdHistory(req: Request, res: Response) {
+    try {
+      const data = await residentService.getHouseholdHistory(getResidentId(req));
+      return res.json({ success: true, data });
     } catch (error) {
       return this.handleError(res, error);
     }
@@ -92,11 +102,34 @@ export class ResidentController {
 
   async archive(req: Request, res: Response) {
     try {
-      const data = await residentService.archive(getResidentId(req), req.auth?.userId);
+      const data = await residentService.archive(
+        getResidentId(req),
+        req.auth?.userId,
+        typeof req.body?.reason === "string" ? req.body.reason : undefined,
+      );
 
       return res.json({
         success: true,
         message: "Đã lưu trữ hồ sơ nhân khẩu.",
+        data,
+      });
+    } catch (error) {
+      return this.handleError(res, error);
+    }
+  }
+
+
+  async restore(req: Request, res: Response) {
+    try {
+      const data = await residentService.restore(
+        getResidentId(req),
+        req.auth?.userId,
+        typeof req.body?.reason === "string" ? req.body.reason : undefined,
+      );
+
+      return res.json({
+        success: true,
+        message: "Đã khôi phục hồ sơ nhân khẩu. Hồ sơ vẫn giữ nguyên mã nhân khẩu và CCCD.",
         data,
       });
     } catch (error) {

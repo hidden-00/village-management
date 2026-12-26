@@ -37,12 +37,13 @@ export interface Resident {
   email?: string | null;
   maritalStatus: MaritalStatus | null;
   status: ResidentStatus;
+  archivedAt?: string | null;
   notes?: string | null;
 }
 
 export type ResidentFormData = Omit<
   Resident,
-  "id" | "residentCode" | "normalizedName"
+  "id" | "residentCode" | "normalizedName" | "archivedAt"
 > & {
   residentCode?: string;
 };

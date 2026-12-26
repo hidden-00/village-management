@@ -17,3 +17,31 @@ export async function getPermissions() { const {data}=await api.get<{data:Permis
 export async function updateRolePermissions(id:string,permissionIds:string[]) { const {data}=await api.patch(`/settings/roles/${id}/permissions`,{permissionIds},config()); return data.data; }
 
 export async function changeMyPassword(currentPassword:string,newPassword:string) { const {data}=await api.patch("/auth/password",{currentPassword,newPassword},config()); return data; }
+
+export interface LoginRequestItem {
+  id: string; username: string; fullName: string; userAgent: string|null;
+  ipAddress: string|null; requestedAt: string; expiresAt: string|null;
+}
+export interface LoginSessionItem {
+  id: string; userId: string; username: string; fullName: string;
+  status: "pending"|"approved"|"active"|"denied"|"revoked"|"expired";
+  userAgent: string|null; ipAddress: string|null; requestedAt: string;
+  lastActiveAt: string|null; expiresAt: string; revokeReason: string|null;
+}
+export async function getLoginRequests() {
+  const {data}=await api.get<{data:LoginRequestItem[]}>("/auth/login-requests",config());
+  return data.data;
+}
+export async function getLoginSessions() {
+  const {data}=await api.get<{data:LoginSessionItem[]}>("/auth/sessions",config());
+  return data.data;
+}
+export async function approveLoginRequest(id:string) {
+  const {data}=await api.post(`/auth/sessions/${id}/approve`,{},config()); return data;
+}
+export async function denyLoginRequest(id:string) {
+  const {data}=await api.post(`/auth/sessions/${id}/deny`,{},config()); return data;
+}
+export async function revokeLoginSession(id:string) {
+  const {data}=await api.delete(`/auth/sessions/${id}`,config()); return data;
+}

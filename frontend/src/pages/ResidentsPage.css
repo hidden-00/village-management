@@ -867,3 +867,23 @@
     max-height: 52vh;
   }
 }
+
+/* Tra cứu hộ gia đình trong chi tiết nhân khẩu */
+.resident-household-section { margin-top: 22px; padding-top: 18px; border-top: 1px solid #e8edf3; }
+.resident-household-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:12px; }
+.resident-household-heading h3 { margin:0 0 5px; font-size:14px; color:#20394f; }
+.resident-household-heading p { margin:0; color:#64748b; font-size:12px; }
+.resident-current-household { padding:13px; border:1px solid #cfe2f1; border-radius:8px; background:#f5faff; }
+.resident-current-household-title { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px; color:#20394f; font-size:13px; }
+.resident-household-current-badge { padding:4px 8px; border-radius:20px; background:#e1f4e9; color:#18794e; font-size:11px; font-weight:700; white-space:nowrap; }
+.resident-household-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.resident-household-grid .resident-detail-item strong { font-size:12px; }
+.resident-household-section h4 { margin:17px 0 9px; color:#20394f; font-size:13px; }
+.resident-household-history-wrapper { width:100%; overflow-x:auto; border:1px solid #e2e8f0; border-radius:7px; }
+.resident-household-history { width:100%; min-width:650px; border-collapse:collapse; font-size:12px; }
+.resident-household-history th,.resident-household-history td { padding:9px 10px; border-bottom:1px solid #edf1f5; text-align:left; white-space:nowrap; }
+.resident-household-history th { background:#f5f8fb; color:#475569; font-weight:700; }
+.resident-household-history tr:last-child td { border-bottom:0; }
+.resident-household-empty { margin:0; padding:12px; border-radius:7px; background:#f8fafc; color:#64748b; font-size:12px; }
+.resident-household-warning { padding:11px 12px; border:1px solid #f5d08a; border-radius:7px; background:#fff8e8; color:#92400e; font-size:12px; }
+@media(max-width:767px){.resident-household-grid{grid-template-columns:1fr}.resident-current-household-title{align-items:flex-start;flex-direction:column}}

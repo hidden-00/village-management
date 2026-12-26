@@ -1,13 +1,8 @@
-
 import {
-  Entity,
-  PrimaryGeneratedColumn,
-  Column,
-  CreateDateColumn,
-  ManyToOne,
-  JoinColumn
+  Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, ManyToOne, JoinColumn
 } from "typeorm";
 import { User } from "./user.entity";
+import { LoginSession } from "./login-session.entity";
 
 @Entity("refresh_tokens")
 export class RefreshToken {
@@ -16,6 +11,9 @@ export class RefreshToken {
 
   @Column({ name: "user_id", type: "uuid" })
   userId!: string;
+
+  @Column({ name: "session_id", type: "uuid" })
+  sessionId!: string;
 
   @Column({ name: "token_hash", type: "varchar", length: 64, unique: true })
   tokenHash!: string;
@@ -35,6 +33,10 @@ export class RefreshToken {
   @ManyToOne(() => User, { onDelete: "CASCADE" })
   @JoinColumn({ name: "user_id" })
   user!: User;
+
+  @ManyToOne(() => LoginSession, { onDelete: "CASCADE" })
+  @JoinColumn({ name: "session_id" })
+  session!: LoginSession;
 
   @CreateDateColumn({ name: "created_at", type: "timestamptz" })
   createdAt!: Date;

@@ -19,7 +19,8 @@ const TYPE_LABELS: Record<string, string> = {
   household_created: "Tạo hộ gia đình",
   household_archived: "Lưu trữ hộ gia đình",
   profile_created: "Tạo hồ sơ nhân khẩu",
-  profile_archived: "Lưu trữ hồ sơ nhân khẩu"
+  profile_archived: "Lưu trữ hồ sơ nhân khẩu",
+  profile_restored: "Khôi phục hồ sơ nhân khẩu"
 };
 
 const FIELD_LABELS: Record<string, string> = {

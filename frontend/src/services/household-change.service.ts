@@ -14,6 +14,7 @@ export type ChangeType =
   | "household_archived"
   | "profile_created"
   | "profile_archived"
+  | "profile_restored"
   | "info_update";
 
 export interface ChangeHousehold {

@@ -19,6 +19,13 @@ router.get(
   (req, res) => residentController.findAll(req, res),
 );
 
+// Tra cứu hộ hiện tại và lịch sử hộ của nhân khẩu
+router.get(
+  "/:id/households",
+  authorize("residents.view"),
+  (req: Request<{ id: string }>, res) => residentController.getHouseholdHistory(req, res),
+);
+
 // Xem chi tiết nhân khẩu
 router.get(
   "/:id",
@@ -51,3 +58,11 @@ router.patch(
 );
 
 export default router;
+
+// Khôi phục hồ sơ đã lưu trữ (dùng cùng quyền quản lý lưu trữ).
+router.patch(
+  "/:id/restore",
+  authorize("residents.archive"),
+  (req: Request<{ id: string }>, res) =>
+    residentController.restore(req, res),
+);

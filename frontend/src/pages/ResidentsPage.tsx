@@ -6,6 +6,7 @@ import {
     Eye,
     Pencil,
     Trash2,
+    ArchiveRestore,
     RefreshCw,
     Users,
     UserRound,
@@ -29,10 +30,12 @@ import {
 
 import {
     archiveResident,
+    restoreResident,
     createResident,
     getResident,
     getResidentStats,
     getResidents,
+    getResidentHouseholdHistory,
     updateResident,
 } from "../services/resident.service";
 
@@ -105,6 +108,8 @@ export default function ResidentsPage() {
 
     const [modalMode, setModalMode] = useState<ModalMode | null>(null);
     const [selectedResident, setSelectedResident] = useState<Resident | null>(null);
+    const [householdInfo, setHouseholdInfo] = useState<Awaited<ReturnType<typeof getResidentHouseholdHistory>> | null>(null);
+    const [householdInfoLoading, setHouseholdInfoLoading] = useState(false);
     const [form, setForm] = useState<ResidentFormData>(emptyForm);
 
     const loadResidents = useCallback(async () => {
@@ -117,7 +122,11 @@ export default function ResidentsPage() {
                     limit: 100,
                     search: keyword.trim() || undefined,
                     gender: genderFilter !== "all" ? genderFilter : undefined,
-                    status: statusFilter !== "all" ? statusFilter : undefined,
+                    status:
+                        statusFilter !== "all" && statusFilter !== "archived"
+                            ? statusFilter
+                            : undefined,
+                    archived: statusFilter === "archived",
                 }),
                 getResidentStats(),
             ]);
@@ -194,17 +203,25 @@ export default function ResidentsPage() {
     const openDetail = async (resident: Resident) => {
         setError("");
         try {
-            const detail = await getResident(resident.id);
+            setHouseholdInfoLoading(true);
+            const [detail, householdData] = await Promise.all([
+                getResident(resident.id),
+                getResidentHouseholdHistory(resident.id),
+            ]);
             setSelectedResident(detail);
+            setHouseholdInfo(householdData);
             setModalMode("detail");
         } catch (err) {
             setError(getErrorMessage(err, "Không thể tải thông tin nhân khẩu."));
+        } finally {
+            setHouseholdInfoLoading(false);
         }
     };
 
     const closeModal = () => {
         setModalMode(null);
         setSelectedResident(null);
+        setHouseholdInfo(null);
     };
 
     const updateField = <K extends keyof ResidentFormData>(key: K, value: ResidentFormData[K]) => {
@@ -253,14 +270,33 @@ export default function ResidentsPage() {
     };
 
     const deleteResident = async (resident: Resident) => {
-        const confirmed = window.confirm(`Bạn có chắc muốn lưu trữ hồ sơ ${resident.fullName}?`);
+        const confirmed = window.confirm(`Bạn có chắc muốn lưu trữ hồ sơ ${resident.fullName}? Hồ sơ sẽ không bị xóa và có thể khôi phục sau này.`);
         if (!confirmed) return;
+        const reason = window.prompt("Lý do lưu trữ (có thể để trống):", "");
+        if (reason === null) return;
         setError("");
         try {
-            await archiveResident(resident.id);
+            await archiveResident(resident.id, reason.trim() || undefined);
             await loadResidents();
         } catch (err) {
             setError(getErrorMessage(err, "Không thể lưu trữ hồ sơ nhân khẩu."));
+        }
+    };
+
+    const restoreArchivedResident = async (resident: Resident) => {
+        const confirmed = window.confirm(`Khôi phục hồ sơ ${resident.fullName} (${resident.residentCode})? Hồ sơ sẽ giữ nguyên CCCD và mã nhân khẩu.`);
+        if (!confirmed) return;
+        const reason = window.prompt("Lý do khôi phục (có thể để trống):", "");
+        if (reason === null) return;
+        setError("");
+        try {
+            await restoreResident(resident.id, reason.trim() || undefined);
+            if (statusFilter === "archived") setStatusFilter("all");
+            await loadResidents();
+            setModalMode(null);
+            setSelectedResident(null);
+        } catch (err) {
+            setError(getErrorMessage(err, "Không thể khôi phục hồ sơ nhân khẩu."));
         }
     };
 
@@ -417,9 +453,11 @@ export default function ResidentsPage() {
 
                                     <td>
                                         <span
-                                            className={`resident-status status-${resident.status}`}
+                                            className={`resident-status status-${resident.archivedAt ? "archived" : resident.status}`}
                                         >
-                                            {labelOf(RESIDENT_STATUS_LABELS, resident.status)}
+                                            {resident.archivedAt
+                                                ? RESIDENT_STATUS_LABELS.archived
+                                                : labelOf(RESIDENT_STATUS_LABELS, resident.status)}
                                         </span>
                                     </td>
 
@@ -432,20 +470,14 @@ export default function ResidentsPage() {
                                                 <Eye size={17} />
                                             </button>
 
-                                            <button
-                                                title="Chỉnh sửa"
-                                                onClick={() => openEdit(resident)}
-                                            >
-                                                <Pencil size={17} />
-                                            </button>
-
-                                            <button
-                                                title="Lưu trữ hồ sơ"
-                                                className="danger"
-                                                onClick={() => deleteResident(resident)}
-                                            >
-                                                <Trash2 size={17} />
-                                            </button>
+                                            {!resident.archivedAt ? (
+                                                <>
+                                                    <button title="Chỉnh sửa" onClick={() => openEdit(resident)}><Pencil size={17} /></button>
+                                                    <button title="Lưu trữ hồ sơ" className="danger" onClick={() => deleteResident(resident)}><Trash2 size={17} /></button>
+                                                </>
+                                            ) : (
+                                                <button title="Khôi phục hồ sơ" onClick={() => restoreArchivedResident(resident)}><ArchiveRestore size={17} /></button>
+                                            )}
                                         </div>
                                     </td>
                                 </tr>
@@ -522,24 +554,96 @@ export default function ResidentsPage() {
                                     <Detail label="Số điện thoại" value={selectedResident.phone} />
                                     <Detail label="Email" value={selectedResident.email} />
                                     <Detail label="Hôn nhân" value={labelOf(MARITAL_STATUS_LABELS, selectedResident.maritalStatus)} />
-                                    <Detail label="Trạng thái" value={labelOf(RESIDENT_STATUS_LABELS, selectedResident.status)} />
+                                    <Detail
+                                        label="Trạng thái"
+                                        value={selectedResident.archivedAt
+                                            ? RESIDENT_STATUS_LABELS.archived
+                                            : labelOf(RESIDENT_STATUS_LABELS, selectedResident.status)}
+                                    />
+                                    {selectedResident.archivedAt && (
+                                        <Detail
+                                            label="Ngày lưu trữ"
+                                            value={formatDate(selectedResident.archivedAt.slice(0, 10))}
+                                        />
+                                    )}
                                     <Detail label="Quê quán" value={selectedResident.placeOfOrigin} />
                                     <Detail label="Nơi sinh" value={selectedResident.placeOfBirth} />
                                     <Detail label="Địa chỉ thường trú" value={selectedResident.permanentAddress} />
                                     <Detail label="Địa chỉ tạm trú" value={selectedResident.temporaryAddress} />
                                 </div>
 
+                                <section className="resident-household-section">
+                                    <div className="resident-household-heading">
+                                        <div>
+                                            <h3>Thông tin hộ gia đình</h3>
+                                            <p>Tra cứu hộ hiện tại và lịch sử tham gia hộ của nhân khẩu.</p>
+                                        </div>
+                                    </div>
+
+                                    {householdInfoLoading ? (
+                                        <p className="resident-household-empty">Đang tra cứu thông tin hộ gia đình...</p>
+                                    ) : householdInfo?.hasMultipleCurrentHouseholds ? (
+                                        <div className="resident-household-warning">
+                                            Phát hiện nhân khẩu đang có nhiều hơn một tư cách thành viên hộ còn hiệu lực. Cần kiểm tra dữ liệu hộ gia đình.
+                                        </div>
+                                    ) : householdInfo?.currentHousehold ? (
+                                        <div className="resident-current-household">
+                                            <div className="resident-current-household-title">
+                                                <strong>Hộ hiện tại: {householdInfo.currentHousehold.householdCode}</strong>
+                                                <span className="resident-household-current-badge">Đang thuộc hộ</span>
+                                            </div>
+                                            <div className="resident-household-grid">
+                                                <Detail label="Địa chỉ" value={householdInfo.currentHousehold.address} />
+                                                <Detail label="Thôn" value={householdInfo.currentHousehold.hamlet} />
+                                                <Detail label="Quan hệ với chủ hộ" value={householdInfo.currentHousehold.isHead ? "Chủ hộ" : householdInfo.currentHousehold.relationship} />
+                                                <Detail label="Ngày vào hộ" value={formatDate(householdInfo.currentHousehold.startDate)} />
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <p className="resident-household-empty">
+                                            {selectedResident.archivedAt
+                                                ? "Hồ sơ đã lưu trữ, hiện không có hộ gia đình đang liên kết."
+                                                : "Nhân khẩu hiện chưa thuộc hộ gia đình nào đang hoạt động."}
+                                        </p>
+                                    )}
+
+                                    <h4>Lịch sử hộ gia đình</h4>
+                                    {householdInfo?.history.length ? (
+                                        <div className="resident-household-history-wrapper">
+                                            <table className="resident-household-history">
+                                                <thead><tr><th>Mã hộ</th><th>Địa chỉ</th><th>Quan hệ</th><th>Từ ngày</th><th>Đến ngày</th><th>Trạng thái</th></tr></thead>
+                                                <tbody>
+                                                    {householdInfo.history.map((item) => (
+                                                        <tr key={item.membershipId}>
+                                                            <td><strong>{item.householdCode}</strong></td>
+                                                            <td>{item.address || "—"}</td>
+                                                            <td>{item.isHead ? "Chủ hộ" : item.relationship}</td>
+                                                            <td>{formatDate(item.startDate)}</td>
+                                                            <td>{item.endDate ? formatDate(item.endDate) : "—"}</td>
+                                                            <td>{item.isCurrent ? "Hiện tại" : "Đã kết thúc"}</td>
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    ) : (
+                                        <p className="resident-household-empty">Chưa có lịch sử tham gia hộ gia đình.</p>
+                                    )}
+                                </section>
+
                                 <div className="resident-modal-actions">
                                     <button className="resident-secondary-btn" onClick={closeModal}>
                                         Đóng
                                     </button>
-                                    <button
-                                        className="resident-primary-btn"
-                                        onClick={() => openEdit(selectedResident)}
-                                    >
-                                        <Pencil size={16} />
-                                        Chỉnh sửa
-                                    </button>
+                                    {!selectedResident.archivedAt ? (
+                                        <button className="resident-primary-btn" onClick={() => openEdit(selectedResident)}>
+                                            <Pencil size={16} /> Chỉnh sửa
+                                        </button>
+                                    ) : (
+                                        <button className="resident-primary-btn" onClick={() => restoreArchivedResident(selectedResident)}>
+                                            <ArchiveRestore size={16} /> Khôi phục hồ sơ
+                                        </button>
+                                    )}
                                 </div>
                             </div>
                         ) : (

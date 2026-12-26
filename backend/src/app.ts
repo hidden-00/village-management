@@ -43,6 +43,7 @@ app.use(
 app.use(cookieParser());
 
 app.use("/api/v1/auth", authRoutes);
+app.use("/api/v1/health", healthRoute);
 
 app.use("/api/v1", authenticate);
 app.use("/api/v1", (req, res, next) => {
@@ -64,7 +65,6 @@ app.get("/api/v1", (_req, res) => {
   });
 });
 
-app.use("/api/v1/health", healthRoute);
 app.use("/api/v1/dashboard", dashboardRoutes);
 app.use("/api/v1/residents", residentRoutes);
 app.use("/api/v1/households", householdRoutes);

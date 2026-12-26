@@ -7,6 +7,7 @@ import {
   FileText,
   Settings,
   ShieldCheck,
+  UserRound,
   X
 } from "lucide-react";
 
@@ -89,6 +90,16 @@ export default function Sidebar({
         </nav>
 
         <div className="sidebar-bottom">
+          <div className="sidebar-label">TÀI KHOẢN</div>
+
+          <button
+            className={`menu-item ${active === "account" ? "active" : ""}`}
+            onClick={() => selectMenu("account")}
+          >
+            <UserRound size={19} />
+            <span>Tài khoản của tôi</span>
+          </button>
+
           <div className="sidebar-label">HỆ THỐNG</div>
 
           {canAccessSettings && <button

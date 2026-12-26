@@ -7,6 +7,7 @@ import ResidentsPage from "../../pages/ResidentsPage";
 import HouseholdsPage from "../../pages/HouseholdsPage";
 import ChangesPage from "../../pages/ChangesPage";
 import SettingsPage from "../../pages/SettingsPage";
+import AccountPage from "../../pages/AccountPage";
 
 interface Props {
   user: AuthUser;
@@ -21,6 +22,7 @@ const routeByPath: Record<string, string> = {
   "/changes": "changes",
   "/reports": "reports",
   "/settings": "settings",
+  "/account": "account",
 };
 
 const pathByRoute: Record<string, string> = {
@@ -30,6 +32,7 @@ const pathByRoute: Record<string, string> = {
   changes: "/changes",
   reports: "/reports",
   settings: "/settings",
+  account: "/account",
 };
 
 function getRouteFromLocation() {
@@ -75,7 +78,9 @@ export default function AppLayout({ user, onLogout }: Props) {
         />
 
         <div className="main-content">
-          {active === "dashboard" ? (
+          {active === "account" ? (
+            <AccountPage user={user} />
+          ) : active === "dashboard" ? (
             <DashboardPage user={user} />
           ) : active === "residents" ? (
             <ResidentsPage />
