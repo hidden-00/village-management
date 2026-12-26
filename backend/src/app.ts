@@ -10,6 +10,7 @@ import dashboardRoutes from "./modules/dashboard/dashboard.routes";
 import householdRoutes from "./modules/households/household.routes";
 import householdChangeRoutes from "./modules/household-changes/household-change.routes";
 import settingsRoutes from "./modules/settings/settings.routes";
+import reportsRoutes from "./modules/reports/reports.routes";
 
 import healthRoute from "./modules/health/health.route";
 import { authenticate } from "./middlewares/authenticate";
@@ -70,5 +71,6 @@ app.use("/api/v1/residents", residentRoutes);
 app.use("/api/v1/households", householdRoutes);
 app.use("/api/v1/changes", householdChangeRoutes);
 app.use("/api/v1/settings", settingsRoutes);
+app.use("/api/v1/reports", reportsRoutes);
 
 export default app;
